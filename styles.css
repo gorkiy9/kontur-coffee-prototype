@@ -535,6 +535,11 @@ svg.ic { display: block; flex-shrink: 0; }
 /* Фото и под статус-баром: на телефоне верхнего затухания нет, иначе под
    статус-баром оставалась тёмная полоса. Низ затухает под адресной строкой,
    как в макете. */
+/* Safari перестаёт считать фото слоем под статус-баром, если оно сдвинуто transform,
+   и заливает бар фоном страницы, поэтому на телефоне двигаем через top */
+.native .screen--product .p-hero img { transition: top 450ms var(--ease-drawer); }
+.native .screen--product.is-picking .p-hero img,
+.native .screen--product .is-picking .p-hero img { transform: none; top: -265px; }
 .native .screen--product .p-hero img {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
