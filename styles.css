@@ -173,51 +173,35 @@ svg.ic { display: block; flex-shrink: 0; }
 /* ==========================================================================
    HOME
    ========================================================================== */
-/* Safari 26 делает статус-бар сплошным, если у верхнего края экрана есть
-   фиксированный элемент. Поэтому шапка и её фон начинаются ПОД статус-баром
-   (top: --sat), а статус-бар закрашивается отдельной полосой .status-tint
-   только когда шапка залита. */
 .home-header {
-  position: absolute; top: var(--sat); left: 0; right: 0; z-index: 3;
-  padding: 24px 16px 8px;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  padding: 24px 16px 16px;
   display: flex; align-items: center; justify-content: space-between;
-  color: var(--text-vibrant-primary);
-  transition: color 200ms ease;
+  color: var(--text-default-primary);
 }
-.home-header.is-dark { color: var(--text-default-primary); }
-.home-header.is-solid .glass-btn { background: var(--fill-default-secondary); }
-/* Фон шапки вместе с табами: нет → градиент gray/100 (табы прилипли) →
-   белый с тенью (контент уходит под шапку). Лежит под табами, над контентом. */
+.home-header .glass-btn { background: var(--fill-default-secondary); }
+/* Фон шапки: всегда белый с тенью (макет 14:1351). Когда табы прилипают
+   к шапке, фон продлевается под них, и тень уходит под табы.
+   Лежит под табами, над контентом. */
 .home-bar {
-  position: absolute; top: var(--sat); left: 0; right: 0; z-index: 1;
-  height: 128px; pointer-events: none;
-  display: none;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 1;
+  height: calc(88px + var(--sat)); pointer-events: none;
+  background: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08);
 }
-.home-bar.is-stuck { display: block; background-image: linear-gradient(to bottom, var(--gray-100), rgba(246, 246, 246, 0)); }
-.home-bar.is-solid { background-image: none; background-color: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08); }
-/* Полоса за статус-баром: есть в DOM только в залитом состоянии (display),
-   так Safari 26 берёт её белый цвет, а без неё оставляет статус-бар прозрачным */
-.status-tint {
-  display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 5;
-  height: max(var(--sat), 12px); background-color: var(--fill-vibrant-primary);
-  pointer-events: none;
-}
-.native .status-tint.is-on { display: block; }
+.home-bar.is-stuck { height: calc(136px + var(--sat)); }
 .home-header .sign {
   width: 160px; height: 24px;
   background: currentColor;
   -webkit-mask: url("assets/sign.svg") no-repeat center / contain;
   mask: url("assets/sign.svg") no-repeat center / contain;
 }
-.home-header .subtitle { margin-top: 4px; color: var(--text-vibrant-secondary); transition: color 200ms ease; }
-.home-header.is-dark .subtitle { color: var(--text-default-secondary); }
+.home-header .subtitle { margin-top: 4px; color: var(--text-default-secondary); }
 
 .hero {
-  position: relative; height: 506px; overflow: hidden;
+  position: relative; height: 542px; overflow: hidden;
 }
 .hero__img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  transform-origin: 50% 100%; /* растягивается вверх при оттягивании страницы */
   /* Fade (маска из Figma): непрозрачно до 342px, к низу — в прозрачность */
   -webkit-mask-image: linear-gradient(to bottom, #000 67.64%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 67.64%, transparent 100%);
@@ -238,7 +222,7 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 
 .tabs {
-  position: sticky; top: 80px; z-index: 2;
+  position: sticky; top: 88px; z-index: 2;
   display: flex; gap: 16px; justify-content: center; padding: 0 16px;
 }
 .tab { padding: 12px 0; color: var(--text-default-tretiary); transition: color 200ms ease; }
@@ -248,7 +232,7 @@ svg.ic { display: block; flex-shrink: 0; }
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   padding: 16px 16px 96px;
   filter: drop-shadow(0 4px 16px rgba(34, 34, 34, 0.04));
-  min-height: calc(812px - 128px);
+  min-height: calc(812px - 136px);
 }
 .card {
   background: var(--fill-vibrant-primary); border-radius: 16px; overflow: hidden;
@@ -511,9 +495,6 @@ svg.ic { display: block; flex-shrink: 0; }
   --sab: env(safe-area-inset-bottom, 0px);
 }
 .native, .native body { height: auto; min-height: 100%; }
-/* Над страницей в верхней точке Safari 26 рисует фон html (статус-бар не
-   накрывает контент). На главной это цвет верхнего края фото — без «обрезки». */
-.native { background-color: var(--root-bg, var(--page-bg, var(--gray-100))); }
 .native body { display: block; overflow: visible; background: var(--page-bg, var(--gray-100)); transition: background-color 300ms ease; }
 .native .device { width: 100%; height: auto; min-height: 100lvh; border-radius: 0; box-shadow: none; overflow: visible; background: transparent; scale: none; }
 
@@ -539,20 +520,15 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .overlay,
 .native .sheet { position: fixed; }
 .native .is-current .p-hero { position: fixed; inset: 0; height: 100lvh; }
-/* Фото может выходить вверх за пределы hero при оттягивании, по бокам — обрезается */
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
-.c-header, .p-header { padding-top: calc(24px + var(--sat)); }
-.hero { height: calc(615px + var(--sat)); } /* hero 615, страница стоит на 72px (макет «scroll down» +24) */
-/* На главной без iOS-«резинки»: верхняя точка зафиксирована (см. HOME_REST) */
-.native.at-home { overscroll-behavior-y: none; }
-.tabs { top: calc(80px + var(--sat)); }
-.grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 128px - var(--sat)); }
+.home-header, .c-header, .p-header { padding-top: calc(24px + var(--sat)); }
+.hero { height: calc(542px + var(--sat)); }
+.tabs { top: calc(88px + var(--sat)); }
+.grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 136px - var(--sat)); }
 .native .grid { --screen-h: 100lvh; }
-/* 8px по макету, но не ближе 24px к краю: элемент у самого низа (зона ~3–10px)
-   заставляет Safari 26 закрасить нижнюю панель и обрезать контент */
-.dock, .p-mode, .p-add { bottom: calc(8px + max(var(--sab), 16px)); }
+.dock, .p-mode, .p-add { bottom: calc(8px + var(--sab)); }
 .options { bottom: calc(88px + var(--sab)); }
 .choices { bottom: calc(216px + var(--sab)); }
 .c-body { padding-top: calc(142px + var(--sat)); padding-bottom: calc(196px + var(--sab)); }
@@ -574,4 +550,3 @@ svg.ic { display: block; flex-shrink: 0; }
   .tab:hover { color: var(--text-default-secondary); }
   .tab[aria-selected="true"]:hover { color: var(--text-default-primary); }
 }
-.native .screen:not(.is-current) .status-tint { display: none; }

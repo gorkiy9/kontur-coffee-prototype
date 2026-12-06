@@ -157,17 +157,8 @@
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
-    document.documentElement.classList.toggle('at-home', name === 'home');
-    if (name !== 'home') document.documentElement.style.removeProperty('--root-bg');
-    // на главной статус-бар красит шапка (см. setThemeColor в onScroll)
-    setThemeColor(name === 'home' ? homeThemeColor : PAGE_BG[name]);
-  }
-  let homeThemeColor = null; // null — статус-бар без цвета, контент уходит под него
-  function setThemeColor(color) {
-    let meta = document.querySelector('meta[name="theme-color"]');
-    if (!color) { if (meta) meta.remove(); return; }
-    if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
-    if (meta.content !== color) meta.content = color;
+    // на главной статус-бар в цвет белой шапки (fill/vibrant/primary)
+    $('meta[name="theme-color"]').setAttribute('content', name === 'home' ? '#ffffff' : PAGE_BG[name]);
   }
   const currentScroll = (name) => {
     const s = screens[name];
@@ -222,13 +213,10 @@
   }
 
   /* ================================================================== HOME */
-  const HOME_REST = 72; // стартовая и верхняя точка прокрутки главной, px
-  let heroTopColor = '';
   function renderHome() {
     const featured = byId('latte');
     screens.home.innerHTML = `
       <div class="home-bar" id="homeBar" aria-hidden="true"></div>
-      <div class="status-tint" id="statusTint" aria-hidden="true"></div>
       <header class="home-header" id="homeHeader">
         <div>
           <div class="sign" role="img" aria-label="Контур Кофе"></div>
@@ -259,57 +247,16 @@
     const scroll = $('#homeScroll');
     const header = $('#homeHeader');
     const bar = $('#homeBar');
-    const tint = $('#statusTint');
     const tabs = $('#tabs');
     const heroControls = $('.hero__controls');
-    const heroImg = $('.hero__img');
-    // средний цвет верхней строки фото (картинка с того же origin, canvas читается)
-    const sampleHeroTop = () => {
-      try {
-        const c = document.createElement('canvas'); c.width = 24; c.height = 1;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        // object-fit: cover обрезает картинку — берём первую видимую строку
-        const nw = heroImg.naturalWidth, nh = heroImg.naturalHeight;
-        const k = Math.max(heroImg.clientWidth / nw, heroImg.clientHeight / nh);
-        const sy = Math.max(0, (nh * k - heroImg.clientHeight) / 2 / k);
-        const sx = Math.max(0, (nw * k - heroImg.clientWidth) / 2 / k);
-        ctx.drawImage(heroImg, sx, sy, nw - sx * 2, 6, 0, 0, 24, 1);
-        const d = ctx.getImageData(0, 0, 24, 1).data; let r = 0, g = 0, b = 0;
-        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-        heroTopColor = `rgb(${Math.round(r / 24)}, ${Math.round(g / 24)}, ${Math.round(b / 24)})`;
-        onScroll();
-      } catch (e) { /* без цвета остаётся серый фон */ }
-    };
-    if (heroImg.complete && heroImg.naturalWidth) requestAnimationFrame(sampleHeroTop);
-    else heroImg.addEventListener('load', sampleHeroTop, { once: true });
     const onScroll = () => {
       const y = currentScroll('home');
       // подписи hero гаснут, подходя к шапке, чтобы не просвечивать под градиентом
       const gap = heroControls.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
       heroControls.style.opacity = Math.max(0, Math.min(1, gap / 48)).toFixed(3);
-      // табы прилипли к шапке → градиент; контент ушёл под шапку → белая шапка с тенью
-      const tabsTop = tabs.getBoundingClientRect().top;
-      const stuck = y > 0 && tabsTop <= header.getBoundingClientRect().bottom + 0.5;
-      const solid = stuck && $('#grid').getBoundingClientRect().top < tabs.getBoundingClientRect().bottom - 8;
-      header.classList.toggle('is-dark', y > 330);
-      header.classList.toggle('is-solid', solid);
+      // табы прилипли к шапке → белый фон шапки продлевается под них
+      const stuck = y > 0 && tabs.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + 0.5;
       bar.classList.toggle('is-stuck', stuck);
-      bar.classList.toggle('is-solid', solid);
-      // статус-бар получает цвет шапки только когда она залита
-      tint.classList.toggle('is-on', solid);
-      homeThemeColor = solid ? '#ffffff' : null; // fill/vibrant/primary
-      if (screens.home.classList.contains('is-current')) setThemeColor(homeThemeColor);
-      // пока видно фото — фон над страницей в цвет его верхнего края, ниже — серый
-      if (screens.home.classList.contains('is-current')) {
-        const rootBg = y < 300 && heroTopColor ? heroTopColor : '';
-        if (rootBg) document.documentElement.style.setProperty('--root-bg', rootBg);
-        else document.documentElement.style.removeProperty('--root-bg');
-      }
-      // Верхняя точка зафиксирована на HOME_REST: выше страница не прокручивается,
-      // фото всегда заходит под статус-бар, и Safari не показывает полосу.
-      if (y < HOME_REST - 0.5 && screens.home.classList.contains('is-current')) {
-        setCurrentScroll('home', HOME_REST);
-      }
     };
     scroll.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });
@@ -775,7 +722,4 @@
   setPageBg('home');
   addEventListener('resize', fit);
   fit();
-  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  setCurrentScroll('home', HOME_REST);
-  requestAnimationFrame(() => setCurrentScroll('home', HOME_REST));
 })();
