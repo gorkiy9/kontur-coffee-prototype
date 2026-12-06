@@ -372,6 +372,7 @@
     const n = p.nut;
     screens.product.innerHTML = `
       <div class="p-hero"><img src="${img(p.id, 'hero')}" alt="" data-close-picker></div>
+      <div class="p-status" aria-hidden="true"></div>
       <header class="p-header">
         <div class="p-controls">
           <button class="glass-btn glass-btn--dark pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>

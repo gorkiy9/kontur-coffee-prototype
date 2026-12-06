@@ -279,13 +279,27 @@ svg.ic { display: block; flex-shrink: 0; }
 .screen--product { background: var(--background-dark); color: var(--text-vibrant-primary); }
 .p-hero { position: absolute; inset: 0; overflow: hidden; }
 .p-hero img {
-  position: absolute; left: 0; right: 0; top: -108px; height: calc(100% + 108px); width: 100%;
+  /* композиция как в макете отсчитывается от низа статус-бара (--sat) */
+  position: absolute; left: 0; right: 0; top: calc(var(--sat) - 108px); height: calc(100% + 108px - var(--sat)); width: 100%;
   object-fit: cover;
   -webkit-mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   transition: transform 450ms var(--ease-drawer);
 }
 .is-picking .p-hero img { transform: translateY(-157px); }
+/* Статус-бар залит тёмным фоном страницы (background/dark), как белая шапка
+   на главной: фиксированная полоса у верхнего края, фото уходит под неё. */
+.p-status {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  height: var(--sat); background: var(--background-dark); pointer-events: none;
+}
+.p-status::after {
+  /* мягкий край: фото, поднятое при выборе опции, не обрезается линией */
+  content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 24px;
+  background: linear-gradient(to bottom, var(--background-dark), rgba(34, 34, 34, 0));
+  opacity: 0; transition: opacity 450ms var(--ease-drawer);
+}
+.is-picking .p-status::after { opacity: 1; }
 
 .p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .p-controls {
@@ -513,6 +527,7 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .is-current .c-header,
 .native .is-current .checkout,
 .native .is-current .p-header,
+.native .is-current .p-status,
 .native .is-current .choices,
 .native .is-current .options,
 .native .is-current .p-mode,
