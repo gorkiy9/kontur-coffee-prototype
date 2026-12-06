@@ -152,8 +152,9 @@
     const sc = s.querySelector(':scope > .scroll');
     const y = sc ? sc.scrollTop : 0;
     s.classList.add('is-current');
-    if (isNative()) window.scrollTo(0, y);
     setPageBg(name);
+    // деталка: прокручиваем на запас над экраном, чтобы фото было и за статус-баром
+    if (isNative()) window.scrollTo(0, name === 'product' ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--over')) || 0 : y);
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);

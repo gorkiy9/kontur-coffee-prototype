@@ -281,15 +281,15 @@ svg.ic { display: block; flex-shrink: 0; }
 .p-hero img {
   /* как в макете: фото на весь экран, сверху (под статус-баром) и снизу
      (под адресной строкой) растворяется в тёмный фон страницы */
-  position: absolute; left: 0; right: 0; top: -108px; height: calc(100% + 108px); width: auto;
+  position: absolute; left: 0; right: 0; top: -108px; height: calc(100% + 108px); width: 100%;
   object-fit: cover;
   -webkit-mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
-  transition: top 450ms var(--ease-drawer), left 450ms var(--ease-drawer), right 450ms var(--ease-drawer), height 450ms var(--ease-drawer);
+  transition: top 450ms var(--ease-drawer), left 450ms var(--ease-drawer), width 450ms var(--ease-drawer), height 450ms var(--ease-drawer);
 }
 /* выбор дополнения (73:3753): фото не сдвигается, а увеличивается — низ остаётся у края экрана,
    верх уходит выше, чтобы под статус-баром всегда было фото */
-.is-picking .p-hero img { top: -250px; left: -29px; right: -29px; height: calc(100% + 250px); }
+.is-picking .p-hero img { top: -250px; left: -29px; width: calc(100% + 58px); height: calc(100% + 250px); }
 
 .p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .p-controls {
@@ -530,8 +530,15 @@ svg.ic { display: block; flex-shrink: 0; }
    фото и шапка — absolute, экраны под текущим убраны (display: none),
    плавающие контролы — на 16px выше панели с адресной строкой. */
 .native.no-scroll, .native.no-scroll body { overflow: hidden; overscroll-behavior: none; }
-.native.no-scroll .device { min-height: 100lvh; }
-.native .screen--product.is-current { height: 100lvh; min-height: 100lvh; overflow: hidden; touch-action: pan-x; }
+/* Safari 26 начинает страницу под статус-баром (safe-area = 0) и показывает за ним
+   только то, что прокручено выше вьюпорта. Поэтому над деталкой — запас --over,
+   фото растянуто вверх на него, а страница при открытии прокручена на --over. */
+.native { --over: 120px; }
+.native.no-scroll .device { min-height: 100lvh; padding-top: var(--over); }
+.native .screen--product.is-current { height: 100lvh; min-height: 100lvh; overflow-x: clip; overflow-y: visible; touch-action: pan-x; }
+.native .screen--product.is-current .p-hero { top: calc(-1 * var(--over)); }
+.native .screen--product.is-current .p-hero img { top: calc(var(--over) - 108px); height: calc(100% - var(--over) + 108px); }
+.native .screen--product.is-current.is-picking .p-hero img { top: calc(var(--over) - 250px); height: calc(100% - var(--over) + 250px); }
 .native .is-current .p-header { position: absolute; }
 .native .screen--product .p-header { padding-top: var(--sat); }
 /* Фото и под статус-баром: на телефоне верхнего затухания нет, иначе под
