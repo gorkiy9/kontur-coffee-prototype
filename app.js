@@ -189,7 +189,13 @@
       from.classList.add('is-under');
     });
     stack.push(name);
-    setTimeout(() => { if (token === navToken) makeCurrent(to, name); }, 440);
+    setTimeout(() => {
+      if (token !== navToken) return;
+      // экран под текущим прячется целиком: он не должен проступать,
+      // когда браузер сдвигает документ (панели Safari, отскок прокрутки)
+      stack.slice(0, -1).forEach((n) => screens[n].classList.add('is-parked'));
+      makeCurrent(to, name);
+    }, 440);
   }
   function pop(toName) {
     const token = ++navToken;
@@ -198,11 +204,12 @@
     makeBackground(from);
     while (toName && stack.length > 1 && stack[stack.length - 1] !== toName) {
       const mid = screens[stack.pop()];
-      mid.hidden = true; mid.classList.remove('is-under');
+      mid.hidden = true; mid.classList.remove('is-under', 'is-parked');
     }
     const toN = stack[stack.length - 1];
     const to = screens[toN];
     to.hidden = false;
+    to.classList.remove('is-parked');
     from.classList.add('is-offscreen');
     to.classList.remove('is-under');
     setPageBg(toN);

@@ -134,6 +134,8 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 .screen.is-offscreen { transform: translateX(100%); }
 .screen.is-under { transform: translateX(-24%); }
+/* экран под текущим после перехода: не рисуется, но сохраняет прокрутку */
+.screen.is-parked { visibility: hidden; }
 
 .scroll {
   position: absolute; inset: 0;
