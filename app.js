@@ -224,6 +224,7 @@
     const featured = byId('latte');
     screens.home.innerHTML = `
       <div class="home-bar" id="homeBar" aria-hidden="true"></div>
+      <div class="status-tint" id="statusTint" aria-hidden="true"></div>
       <header class="home-header" id="homeHeader">
         <div>
           <div class="sign" role="img" aria-label="Контур Кофе"></div>
@@ -254,6 +255,7 @@
     const scroll = $('#homeScroll');
     const header = $('#homeHeader');
     const bar = $('#homeBar');
+    const tint = $('#statusTint');
     const tabs = $('#tabs');
     const heroControls = $('.hero__controls');
     const heroImg = $('.hero__img');
@@ -271,6 +273,7 @@
       bar.classList.toggle('is-stuck', stuck);
       bar.classList.toggle('is-solid', solid);
       // статус-бар получает цвет шапки только когда она залита
+      tint.classList.toggle('is-on', solid);
       homeThemeColor = solid ? '#ffffff' : null; // fill/vibrant/primary
       if (screens.home.classList.contains('is-current')) setThemeColor(homeThemeColor);
       // оттягивание страницы вниз от верха (iOS bounce): фото растягивается вверх

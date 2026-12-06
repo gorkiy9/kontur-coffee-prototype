@@ -173,8 +173,12 @@ svg.ic { display: block; flex-shrink: 0; }
 /* ==========================================================================
    HOME
    ========================================================================== */
+/* Safari 26 делает статус-бар сплошным, если у верхнего края экрана есть
+   фиксированный элемент. Поэтому шапка и её фон начинаются ПОД статус-баром
+   (top: --sat), а статус-бар закрашивается отдельной полосой .status-tint
+   только когда шапка залита. */
 .home-header {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  position: absolute; top: var(--sat); left: 0; right: 0; z-index: 3;
   padding: 24px 16px 8px;
   display: flex; align-items: center; justify-content: space-between;
   color: var(--text-vibrant-primary);
@@ -182,26 +186,23 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 .home-header.is-dark { color: var(--text-default-primary); }
 .home-header.is-solid .glass-btn { background: var(--fill-default-secondary); }
-/* Фон шапки вместе с табами: прозрачный → градиент gray/100 (табы прилипли) →
+/* Фон шапки вместе с табами: нет → градиент gray/100 (табы прилипли) →
    белый с тенью (контент уходит под шапку). Лежит под табами, над контентом. */
 .home-bar {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 1;
-  height: calc(128px + var(--sat)); pointer-events: none;
+  position: absolute; top: var(--sat); left: 0; right: 0; z-index: 1;
+  height: 128px; pointer-events: none;
+  display: none;
 }
-.home-bar {
-  /* Заливка — только в залитом состоянии и настоящим background-color на самом
-     элементе: Safari красит статус-бар по фону фиксированного элемента сверху,
-     поэтому до этого момента шапка полностью прозрачна и статус-бар без цвета. */
-  background-color: transparent; box-shadow: 0 4px 16px rgba(34, 34, 34, 0);
-  transition: background-color 200ms ease, box-shadow 200ms ease;
+.home-bar.is-stuck { display: block; background-image: linear-gradient(to bottom, var(--gray-100), rgba(246, 246, 246, 0)); }
+.home-bar.is-solid { background-image: none; background-color: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08); }
+/* Полоса за статус-баром: есть в DOM только в залитом состоянии (display),
+   так Safari 26 берёт её белый цвет, а без неё оставляет статус-бар прозрачным */
+.status-tint {
+  display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+  height: max(var(--sat), 12px); background-color: var(--fill-vibrant-primary);
+  pointer-events: none;
 }
-.home-bar::before {
-  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease;
-  background-image: linear-gradient(to bottom, var(--gray-100), rgba(246, 246, 246, 0));
-}
-.home-bar.is-stuck::before { opacity: 1; }
-.home-bar.is-solid::before { opacity: 0; }
-.home-bar.is-solid { background-color: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08); }
+.native .status-tint.is-on { display: block; }
 .home-header .sign {
   width: 160px; height: 24px;
   background: currentColor;
@@ -510,6 +511,7 @@ svg.ic { display: block; flex-shrink: 0; }
   --sab: env(safe-area-inset-bottom, 0px);
 }
 .native, .native body { height: auto; min-height: 100%; }
+.native { background-color: var(--page-bg, var(--gray-100)); }
 .native body { display: block; overflow: visible; background: var(--page-bg, var(--gray-100)); transition: background-color 300ms ease; }
 .native .device { width: 100%; height: auto; min-height: 100lvh; border-radius: 0; box-shadow: none; overflow: visible; background: transparent; scale: none; }
 
@@ -540,12 +542,14 @@ svg.ic { display: block; flex-shrink: 0; }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
-.home-header, .c-header, .p-header { padding-top: calc(24px + var(--sat)); }
+.c-header, .p-header { padding-top: calc(24px + var(--sat)); }
 .hero { height: calc(506px + var(--sat)); }
 .tabs { top: calc(80px + var(--sat)); }
 .grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 128px - var(--sat)); }
 .native .grid { --screen-h: 100lvh; }
-.dock, .p-mode, .p-add { bottom: calc(8px + var(--sab)); }
+/* 8px по макету, но не ближе 24px к краю: элемент у самого низа (зона ~3–10px)
+   заставляет Safari 26 закрасить нижнюю панель и обрезать контент */
+.dock, .p-mode, .p-add { bottom: calc(8px + max(var(--sab), 16px)); }
 .options { bottom: calc(88px + var(--sab)); }
 .choices { bottom: calc(216px + var(--sab)); }
 .c-body { padding-top: calc(142px + var(--sat)); padding-bottom: calc(196px + var(--sab)); }
@@ -567,3 +571,4 @@ svg.ic { display: block; flex-shrink: 0; }
   .tab:hover { color: var(--text-default-secondary); }
   .tab[aria-selected="true"]:hover { color: var(--text-default-primary); }
 }
+.native .screen:not(.is-current) .status-tint { display: none; }
