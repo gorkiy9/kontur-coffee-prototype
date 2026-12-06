@@ -220,6 +220,7 @@
   }
 
   /* ================================================================== HOME */
+  const HOME_REST = 48; // стартовая прокрутка главной, px
   function renderHome() {
     const featured = byId('latte');
     screens.home.innerHTML = `
@@ -276,10 +277,27 @@
       tint.classList.toggle('is-on', solid);
       homeThemeColor = solid ? '#ffffff' : null; // fill/vibrant/primary
       if (screens.home.classList.contains('is-current')) setThemeColor(homeThemeColor);
-      // оттягивание страницы вниз от верха (iOS bounce): фото растягивается вверх
-      const pull = isNative() ? Math.max(0, -window.scrollY) : 0;
+      // Страница «стоит» на HOME_REST (кадр «scroll down» в макете): выше этой точки
+      // и при iOS-bounce фото растягивается вверх, а после отпускания страница
+      // возвращается на HOME_REST — статус-бар Safari не становится сплошным.
+      const pull = Math.max(0, HOME_REST - y);
+      scheduleRest();
       heroImg.style.transform = pull ? `scale(${((heroImg.offsetHeight + pull) / heroImg.offsetHeight).toFixed(4)})` : '';
     };
+    let touching = false, restTimer = 0;
+    const scheduleRest = () => {
+      clearTimeout(restTimer);
+      restTimer = setTimeout(() => {
+        if (touching || !screens.home.classList.contains('is-current')) return;
+        if (currentScroll('home') < HOME_REST - 0.5) {
+          const target = isNative() ? window : scroll;
+          target.scrollTo({ top: HOME_REST, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }
+      }, 140);
+    };
+    addEventListener('touchstart', () => { touching = true; clearTimeout(restTimer); }, { passive: true });
+    addEventListener('touchend', () => { touching = false; scheduleRest(); }, { passive: true });
+    addEventListener('touchcancel', () => { touching = false; scheduleRest(); }, { passive: true });
     scroll.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });
   }
@@ -744,4 +762,7 @@
   setPageBg('home');
   addEventListener('resize', fit);
   fit();
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  setCurrentScroll('home', HOME_REST);
+  requestAnimationFrame(() => setCurrentScroll('home', HOME_REST));
 })();

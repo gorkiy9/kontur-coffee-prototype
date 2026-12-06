@@ -538,12 +538,12 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .sheet { position: fixed; }
 .native .is-current .p-hero { position: fixed; inset: 0; height: 100lvh; }
 /* Фото может выходить вверх за пределы hero при оттягивании, по бокам — обрезается */
-.native .is-current .hero { overflow-x: clip; overflow-y: visible; }
+.is-current .hero { overflow-x: clip; overflow-y: visible; }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
 .c-header, .p-header { padding-top: calc(24px + var(--sat)); }
-.hero { height: calc(506px + var(--sat)); }
+.hero { height: calc(591px + var(--sat)); } /* кадр «scroll down»: hero 591, страница стоит на 48px */
 .tabs { top: calc(80px + var(--sat)); }
 .grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 128px - var(--sat)); }
 .native .grid { --screen-h: 100lvh; }
