@@ -157,6 +157,7 @@
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
+    document.documentElement.classList.toggle('at-home', name === 'home');
     if (name !== 'home') document.documentElement.style.removeProperty('--root-bg');
     // на главной статус-бар красит шапка (см. setThemeColor в onScroll)
     setThemeColor(name === 'home' ? homeThemeColor : PAGE_BG[name]);
@@ -221,7 +222,7 @@
   }
 
   /* ================================================================== HOME */
-  const HOME_REST = 48; // стартовая прокрутка главной, px
+  const HOME_REST = 72; // стартовая и верхняя точка прокрутки главной, px
   let heroTopColor = '';
   function renderHome() {
     const featured = byId('latte');
@@ -298,33 +299,18 @@
       tint.classList.toggle('is-on', solid);
       homeThemeColor = solid ? '#ffffff' : null; // fill/vibrant/primary
       if (screens.home.classList.contains('is-current')) setThemeColor(homeThemeColor);
-      // Страница «стоит» на HOME_REST (кадр «scroll down» в макете): выше этой точки
-      // и при iOS-bounce фото растягивается вверх, а после отпускания страница
-      // возвращается на HOME_REST — статус-бар Safari не становится сплошным.
-      const pull = Math.max(0, HOME_REST - y);
       // пока видно фото — фон над страницей в цвет его верхнего края, ниже — серый
       if (screens.home.classList.contains('is-current')) {
         const rootBg = y < 300 && heroTopColor ? heroTopColor : '';
         if (rootBg) document.documentElement.style.setProperty('--root-bg', rootBg);
         else document.documentElement.style.removeProperty('--root-bg');
       }
-      scheduleRest();
-      heroImg.style.transform = pull ? `scale(${((heroImg.offsetHeight + pull) / heroImg.offsetHeight).toFixed(4)})` : '';
+      // Верхняя точка зафиксирована на HOME_REST: выше страница не прокручивается,
+      // фото всегда заходит под статус-бар, и Safari не показывает полосу.
+      if (y < HOME_REST - 0.5 && screens.home.classList.contains('is-current')) {
+        setCurrentScroll('home', HOME_REST);
+      }
     };
-    let touching = false, restTimer = 0;
-    const scheduleRest = () => {
-      clearTimeout(restTimer);
-      restTimer = setTimeout(() => {
-        if (touching || !screens.home.classList.contains('is-current')) return;
-        if (currentScroll('home') < HOME_REST - 0.5) {
-          const target = isNative() ? window : scroll;
-          target.scrollTo({ top: HOME_REST, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        }
-      }, 140);
-    };
-    addEventListener('touchstart', () => { touching = true; clearTimeout(restTimer); }, { passive: true });
-    addEventListener('touchend', () => { touching = false; scheduleRest(); }, { passive: true });
-    addEventListener('touchcancel', () => { touching = false; scheduleRest(); }, { passive: true });
     scroll.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });
   }
