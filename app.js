@@ -1,0 +1,660 @@
+/* Контур.Кофе — интерактивный прототип (vanilla JS) */
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------------ Icons
+     Пути взяты из компонентов Icons/24 (UI Kit). Размеры 20 и 16 — то же
+     изображение в масштабе, как в наборах Icons/20 и Icons/16. */
+  const ICONS = {
+    person: [2.4876, 3.75, '<path d="M0.750114 15.75C2.07552 13.5392 4.98039 12.0262 9.51239 12.0262C14.0444 12.0262 16.9493 13.5392 18.2747 15.75M13.1124 4.35C13.1124 6.33823 11.5006 7.95 9.51239 7.95C7.52416 7.95 5.91239 6.33823 5.91239 4.35C5.91239 2.36177 7.52416 0.75 9.51239 0.75C11.5006 0.75 13.1124 2.36177 13.1124 4.35Z" stroke-width="1.5" stroke-linecap="round" stroke="currentColor"/>'],
+    plus: [5.25, 5.25, '<path d="M6.75 0.75L6.75 12.75M12.75 6.75L0.75 6.75" stroke-width="1.5" stroke-linecap="round" stroke="currentColor"/>'],
+    minus: [5.25, 11.25, '<path d="M12.75 0.75L0.75 0.75" stroke-width="1.5" stroke-linecap="round" stroke="currentColor"/>'],
+    clock: [2.25, 2.25, '<path d="M12.8878 12.7115C13.2808 12.8425 13.7055 12.6301 13.8365 12.2372C13.9675 11.8442 13.7551 11.4195 13.3622 11.2885L13.125 12L12.8878 12.7115ZM9.75 10.875H9C9 11.1978 9.20657 11.4844 9.51283 11.5865L9.75 10.875ZM10.5 6.17087C10.5 5.75666 10.1642 5.42087 9.75 5.42087C9.33579 5.42087 9 5.75666 9 6.17087H9.75H10.5ZM13.125 12L13.3622 11.2885L9.98717 10.1635L9.75 10.875L9.51283 11.5865L12.8878 12.7115L13.125 12ZM9.75 10.875H10.5V6.17087H9.75H9V10.875H9.75ZM18.75 9.75H18C18 14.3063 14.3063 18 9.75 18V18.75V19.5C15.1348 19.5 19.5 15.1348 19.5 9.75H18.75ZM9.75 18.75V18C5.19365 18 1.5 14.3063 1.5 9.75H0.75H0C0 15.1348 4.36522 19.5 9.75 19.5V18.75ZM0.75 9.75H1.5C1.5 5.19365 5.19365 1.5 9.75 1.5V0.75V0C4.36522 0 0 4.36522 0 9.75H0.75ZM9.75 0.75V1.5C14.3063 1.5 18 5.19365 18 9.75H18.75H19.5C19.5 4.36522 15.1348 0 9.75 0V0.75Z" fill="currentColor"/>'],
+    'chevron-left': [4.25, 7.75, '<path d="M0.75 7.75L7.75 0.75L14.75 7.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>', -90],
+    'chevron-right': [4.25, 7.75, '<path d="M0.75 7.75L7.75 0.75L14.75 7.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>', 90],
+    checkmark: [6.45, 7.65, '<path d="M10.35 0.75L3.19048 7.95L0.75 5.49572" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>'],
+    trash: [3.25, 2.25, '<path d="M0.75 3.92647H16.75M5.75 0.75H11.75M12.25 18.75H5.25C4.14543 18.75 3.25 17.8019 3.25 16.6324L2.7934 5.02937C2.76973 4.42783 3.22392 3.92647 3.79253 3.92647H13.7075C14.2761 3.92647 14.7303 4.42783 14.7066 5.02937L14.25 16.6324C14.25 17.8019 13.3546 18.75 12.25 18.75Z" stroke-width="1.5" stroke-linecap="round" stroke="currentColor"/>'],
+    card: [1.65, 4.35, '<path d="M1.34954 4.94985H19.3495M3.15 0.75H17.5496C18.8751 0.75 19.9496 1.82368 19.9496 3.14913L19.9499 12.151C19.9499 13.4765 18.8754 14.55 17.5499 14.55L3.15023 14.5498C1.82479 14.5498 0.750295 13.4753 0.750257 12.1499L0.75 3.15007C0.749962 1.82456 1.82449 0.75 3.15 0.75Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>'],
+    cash: [1.65, 5.25, '<path d="M4.35 4.35V8.55M16.35 4.35V8.55M2.55 12.75H18.15C19.1441 12.75 19.95 11.9441 19.95 10.95V2.55C19.95 1.55589 19.1441 0.75 18.15 0.75H2.55C1.55589 0.75 0.75 1.55589 0.75 2.55V10.95C0.75 11.9441 1.55589 12.75 2.55 12.75ZM12.75 6.75C12.75 8.07548 11.6755 9.15 10.35 9.15C9.02452 9.15 7.95 8.07548 7.95 6.75C7.95 5.42452 9.02452 4.35 10.35 4.35C11.6755 4.35 12.75 5.42452 12.75 6.75Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>'],
+    xmark: [5.25, 5.25, '<path d="M12.75 0.750003L0.75 12.75M12.75 12.75L0.750001 0.75" stroke-width="1.5" stroke-linecap="round" stroke="currentColor"/>'],
+  };
+  const icon = (name, size = 24) => {
+    const [tx, ty, body, rot] = ICONS[name];
+    const r = rot ? ` rotate(${rot} 12 12)` : '';
+    return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g transform="${r}"><g transform="translate(${tx} ${ty})">${body}</g></g></svg>`;
+  };
+
+  /* ------------------------------------------------------------------ Data */
+  const img = (slug, kind) => `assets/img/${slug}-${kind}.jpg`;
+  const NUT = (caf, kcal, p, f, c) => ({ caf, kcal, p, f, c });
+  const MENU = {
+    seasonal: [
+      { id: 'cherry-mocha', name: 'Вишнёвый мокко', price: 340, vol: 400, coffee: true, milk: true, nut: NUT(150, 290, 8.1, 9.4, 38) },
+      { id: 'cherry-bumble', name: 'Вишнёвый бамбл', price: 290, vol: 300, coffee: true, milk: false, nut: NUT(130, 120, 0.4, 0.2, 28) },
+      { id: 'almond-raf', name: 'Миндальный раф', price: 290, vol: 400, coffee: true, milk: true, nut: NUT(130, 310, 7.2, 18, 26) },
+    ],
+    coffee: [
+      { id: 'filter', name: 'Фильтр', price: 120, vol: 200, coffee: true, milk: true, nut: NUT(180, 4, 0.3, 0.1, 0.4) },
+      { id: 'americano', name: 'Американо', price: 120, vol: 200, coffee: true, milk: true, nut: NUT(258, 8, 0.3, 0.3, 0.9) },
+      { id: 'cappuccino', name: 'Капучино', price: 150, vol: 300, coffee: true, milk: true, nut: NUT(130, 110, 6.1, 5.8, 8.4) },
+      { id: 'flatwhite', name: 'Флэт Уайт', price: 180, vol: 300, coffee: true, milk: true, nut: NUT(260, 120, 6.4, 6.2, 8.9) },
+      { id: 'latte', name: 'Латте', price: 200, vol: 400, coffee: true, milk: true, nut: NUT(130, 190, 10, 9.6, 14) },
+      { id: 'raf', name: 'Раф', price: 260, vol: 400, coffee: true, milk: true, nut: NUT(130, 330, 6.8, 22, 25) },
+      { id: 'mokkachino', name: 'Моккачино', price: 320, vol: 400, coffee: true, milk: true, nut: NUT(150, 270, 8.6, 9.8, 35) },
+    ],
+    noncoffee: [
+      { id: 'mango-tea', name: 'Чай манго-бергамот', price: 220, vol: 400, coffee: false, milk: false, nut: NUT(40, 90, 0.2, 0.1, 22) },
+      { id: 'matcha-tonic', name: 'Тоник матча-лаванда', price: 280, vol: 400, coffee: false, milk: false, nut: NUT(60, 110, 0.6, 0.2, 26) },
+      { id: 'peach-smoothie', name: 'Персиковый смузи', price: 310, vol: 400, coffee: false, milk: false, nut: NUT(0, 210, 2.4, 0.8, 48) },
+      { id: 'icetea-buckthorn', name: 'Айс-ти облепиха-манго', price: 250, vol: 400, coffee: false, milk: false, nut: NUT(20, 130, 0.4, 0.3, 31) },
+    ],
+    food: [
+      { id: 'croissant', name: 'Круассан классический', price: 80, food: true, nut: NUT(0, 230, 4.6, 12, 26) },
+      { id: 'almond-croissant', name: 'Миндальный круассан', price: 160, food: true, nut: NUT(0, 410, 8.8, 24, 40) },
+      { id: 'ham-croissant', name: 'Круассан с ветчиной и сыром', price: 220, food: true, nut: NUT(0, 380, 15, 22, 28) },
+      { id: 'cinnabon', name: 'Синнабон', price: 150, food: true, nut: NUT(0, 420, 6.2, 16, 62) },
+      { id: 'cheesecake', name: 'Чизкейк Нью-Йорк', price: 260, food: true, nut: NUT(0, 360, 6.5, 24, 30) },
+      { id: 'tiramisu', name: 'Тирамису', price: 280, food: true, nut: NUT(20, 340, 6.1, 21, 31) },
+      { id: 'carrot-cake', name: 'Морковный торт', price: 240, food: true, nut: NUT(0, 390, 4.4, 20, 47) },
+      { id: 'brownie', name: 'Брауни', price: 170, food: true, nut: NUT(10, 370, 4.9, 21, 42) },
+      { id: 'syrniki', name: 'Сырники со сметаной', price: 240, food: true, nut: NUT(0, 420, 21, 22, 34) },
+      { id: 'salmon-sandwich', name: 'Сэндвич с лососем', price: 120, food: true, nut: NUT(0, 310, 16, 13, 30) },
+    ],
+  };
+  const TABS = [['seasonal', 'Сезонное'], ['coffee', 'Кофе'], ['noncoffee', 'Не кофе'], ['food', 'Еда']];
+  const ALL = Object.values(MENU).flat();
+  const byId = (id) => ALL.find((x) => x.id === id);
+  const UPSELL = ['croissant', 'cinnabon', 'syrniki', 'salmon-sandwich', 'brownie', 'almond-croissant'];
+
+  const MILKS = [
+    ['cow', 'Коровье', 0], ['lactose', 'Безлактозное', 85], ['hazel', 'Фундучное', 85],
+    ['coco', 'Кокосовое', 85], ['oat', 'Овсяное', 85], ['banana', 'Банановое', 85],
+  ];
+  const EXTRA_SHOT = 80;
+  const EXTRA_VOLUME = 40;
+
+  const STATUSES = [
+    { label: 'Свободно', orders: 0, wait: 4 },
+    { label: 'Очередь', orders: 5, wait: 8 },
+    { label: 'Аншлаг', orders: 14, wait: 15 },
+  ];
+
+  const state = {
+    tab: 'coffee',
+    status: 0,
+    cart: [], // {key, id, qty, vol, shots, milk, sugar, takeaway}
+    payment: 'card',
+    openRow: null,
+  };
+
+  /* ------------------------------------------------------------------ Helpers */
+  const $ = (s, r = document) => r.querySelector(s);
+  const rub = (n) => `${n} ₽`;
+  const plural = (n, a, b, c) => {
+    const m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return a;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return b;
+    return c;
+  };
+  const fmtNum = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+  const unitPrice = (it) => {
+    const p = byId(it.id);
+    if (p.food) return p.price;
+    let s = p.price;
+    if (it.vol !== p.vol) s += EXTRA_VOLUME;
+    if (p.coffee) s += Math.max(0, it.shots - 1) * EXTRA_SHOT;
+    const milk = MILKS.find((m) => m[0] === it.milk);
+    if (p.milk && milk) s += milk[2];
+    return s;
+  };
+  const cartTotal = () => state.cart.reduce((s, it) => s + unitPrice(it) * it.qty, 0);
+  const cartKey = (it) => [it.id, it.vol, it.shots, it.milk, it.sugar, it.takeaway].join('|');
+
+  const modsText = (it) => {
+    const p = byId(it.id);
+    if (p.food) return '';
+    const parts = [];
+    if (p.milk && it.milk !== 'cow') parts.push(`молоко ${MILKS.find((m) => m[0] === it.milk)[1].toLowerCase()}`);
+    if (p.coffee && it.shots > 1) parts.push(`эспрессо x${it.shots}`);
+    if (it.sugar) parts.push(it.sugar > 1 ? `сахар x${it.sugar}` : 'сахар');
+    return parts.length ? `+ ${parts.join(', ')}` : '';
+  };
+
+  function addToCart(item) {
+    const key = cartKey(item);
+    const found = state.cart.find((x) => x.key === key);
+    if (found) found.qty += item.qty || 1;
+    else state.cart.push({ ...item, qty: item.qty || 1, key });
+  }
+  const defaultItem = (p) => (p.food
+    ? { id: p.id, takeaway: true }
+    : { id: p.id, vol: p.vol, shots: 1, milk: 'cow', sugar: 0, takeaway: true });
+
+  /* ------------------------------------------------------------------ Navigation */
+  const screens = { home: $('#home'), product: $('#product'), cart: $('#cart') };
+  const stack = ['home'];
+
+  function push(name) {
+    const from = screens[stack[stack.length - 1]];
+    const to = screens[name];
+    to.hidden = false;
+    to.classList.add('is-offscreen');
+    to.style.zIndex = stack.length + 1;
+    to.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      to.classList.remove('is-offscreen');
+      from.classList.add('is-under');
+    });
+    stack.push(name);
+  }
+  function pop(toName) {
+    const fromName = stack.pop();
+    const from = screens[fromName];
+    while (toName && stack.length > 1 && stack[stack.length - 1] !== toName) {
+      const mid = screens[stack.pop()];
+      mid.hidden = true; mid.classList.remove('is-under');
+    }
+    const to = screens[stack[stack.length - 1]];
+    to.hidden = false;
+    from.classList.add('is-offscreen');
+    to.classList.remove('is-under');
+    const done = () => { from.hidden = true; from.classList.remove('is-offscreen'); from.removeEventListener('transitionend', done); };
+    from.addEventListener('transitionend', done);
+    setTimeout(done, 600);
+  }
+
+  /* ================================================================== HOME */
+  function renderHome() {
+    const featured = byId('latte');
+    screens.home.innerHTML = `
+      <header class="home-header" id="homeHeader">
+        <div>
+          <div class="sign" role="img" aria-label="Контур Кофе"></div>
+          <p class="subtitle t-body-r-14">2 этаж, до 22:00</p>
+        </div>
+        <button class="glass-btn pressable" aria-label="Профиль">${icon('person')}</button>
+      </header>
+      <div class="scroll" id="homeScroll">
+        <div class="hero">
+          <img class="hero__img" src="${img('latte', 'hero')}" alt="" data-open="latte">
+          <div class="hero__controls">
+            <div class="hero__title">
+              <span class="t-body-m-24">${featured.name}</span>
+              <span class="t-body-r-14">${featured.vol} мл</span>
+            </div>
+            <button class="price-btn pressable t-btn-m-l" data-quick="latte" aria-label="Добавить латте в заказ">${icon('plus')}<span>${rub(featured.price)}</span></button>
+          </div>
+        </div>
+        <nav class="tabs" id="tabs" role="tablist">
+          ${TABS.map(([k, l]) => `<button class="tab t-btn-r-l" role="tab" data-tab="${k}" aria-selected="${k === state.tab}">${l}</button>`).join('')}
+        </nav>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="dock" id="dock"></div>`;
+    renderGrid();
+    renderDock();
+
+    const scroll = $('#homeScroll');
+    const header = $('#homeHeader');
+    const tabs = $('#tabs');
+    const onScroll = () => {
+      const stuck = tabs.offsetTop - scroll.scrollTop <= 88.5 && scroll.scrollTop > 0;
+      header.classList.toggle('is-solid', scroll.scrollTop > 330);
+      tabs.classList.toggle('is-stuck', stuck);
+    };
+    scroll.addEventListener('scroll', onScroll, { passive: true });
+  }
+
+  function renderGrid() {
+    const grid = $('#grid');
+    grid.innerHTML = MENU[state.tab].map((p, i) => `
+      <button class="card pressable" data-open="${p.id}" style="animation-delay:${Math.min(i, 6) * 35}ms">
+        <div class="card__img"><img src="${img(p.id, 'card')}" alt="" loading="lazy"></div>
+        <div class="card__body t-body-r-16">
+          <span class="name">${p.name}</span>
+          <span class="price">${p.price}₽</span>
+        </div>
+      </button>`).join('');
+  }
+
+  function renderDock() {
+    const dock = $('#dock');
+    const st = STATUSES[state.status];
+    const has = state.cart.length > 0;
+    dock.classList.toggle('has-cart', has);
+    const thumbs = [...new Set(state.cart.map((x) => x.id))].slice(-3).reverse();
+    dock.innerHTML = `
+      <button class="dock__status" data-cycle-status aria-label="Загрузка кофейни: ${st.label}, ${st.orders} ${plural(st.orders, 'заказ', 'заказа', 'заказов')}">
+        <span class="status t-body-m-16" data-s="${state.status}">${st.label}</span>
+        <span class="t-body-r-12">${st.orders} ${plural(st.orders, 'заказ', 'заказа', 'заказов')}</span>
+      </button>
+      ${has ? `
+      <button class="dock__cart pressable" data-go-cart aria-label="Открыть заказ">
+        <span class="dock__timer t-btn-r-s">${icon('clock', 16)}${st.wait} мин</span>
+        <span class="t-btn-r-l">${cartTotal()}₽</span>
+      </button>
+      <button class="dock__items" data-go-cart aria-label="Открыть заказ">
+        ${thumbs.map((id, i) => `<span class="dock__item" style="z-index:${thumbs.length - i}"><img src="${img(id, 'card')}" alt=""></span>`).join('')}
+      </button>` : ''}`;
+  }
+
+  screens.home.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab],[data-open],[data-quick],[data-go-cart],[data-cycle-status]');
+    if (!t) return;
+    if (t.dataset.tab) {
+      if (t.dataset.tab === state.tab) return;
+      state.tab = t.dataset.tab;
+      document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === state.tab));
+      const scroll = $('#homeScroll');
+      const tabs = $('#tabs');
+      if (scroll.scrollTop > tabs.offsetTop - 88) scroll.scrollTop = tabs.offsetTop - 88;
+      renderGrid();
+    } else if (t.dataset.open) {
+      const p = byId(t.dataset.open);
+      if (p.food) { addToCart(defaultItem(p)); renderDock(); return; }
+      openProduct(p);
+    } else if (t.dataset.quick) {
+      addToCart(defaultItem(byId(t.dataset.quick)));
+      renderDock();
+    } else if ('goCart' in t.dataset) {
+      openCart();
+    } else if ('cycleStatus' in t.dataset) {
+      state.status = (state.status + 1) % STATUSES.length;
+      renderDock();
+    }
+  });
+
+  /* ================================================================== PRODUCT */
+  let draft = null;
+  let picking = null; // 'vol' | 'milk' | null
+
+  function openProduct(p) {
+    draft = defaultItem(p);
+    picking = null;
+    renderProduct();
+    push('product');
+  }
+
+  function optionDefs(p) {
+    const defs = [{ key: 'vol', title: 'Объем' }];
+    if (p.coffee) defs.push({ key: 'shots', title: 'Эспрессо', sub: 'с кофеином' });
+    if (p.milk) defs.push({ key: 'milk', title: 'Молоко' });
+    defs.push({ key: 'sugar', title: 'Cахар' });
+    return defs;
+  }
+
+  function optionInner(def) {
+    if (def.key === 'vol') {
+      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span></div>
+        <div class="opt__pick"><span class="val t-btn-m-m">${draft.vol} мл</span></div>`;
+    }
+    if (def.key === 'shots') {
+      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12">${def.sub}</span></div>
+        <div class="opt__pick">
+          <span class="opt__step" data-step="shots:-1" role="button" aria-label="Меньше эспрессо">${icon('minus')}</span>
+          <span class="val t-btn-m-m">${draft.shots}</span>
+          <span class="opt__step" data-step="shots:1" role="button" aria-label="Больше эспрессо">${icon('plus')}</span>
+        </div>`;
+    }
+    if (def.key === 'milk') {
+      const m = MILKS.find((x) => x[0] === draft.milk);
+      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12">${m[1].toLowerCase()}</span></div>
+        <div class="opt__pick"><span class="val t-btn-m-m">${m[2]}₽</span></div>`;
+    }
+    // sugar
+    return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span></div>
+      <div class="opt__pick">${draft.sugar
+        ? `<span class="opt__step" data-step="sugar:-1" role="button" aria-label="Меньше сахара">${icon('minus')}</span>
+           <span class="val t-btn-m-m">${draft.sugar}</span>
+           <span class="opt__step" data-step="sugar:1" role="button" aria-label="Больше сахара">${icon('plus')}</span>`
+        : `<span class="opt__step" data-step="sugar:1" role="button" aria-label="Добавить сахар">${icon('plus')}</span>`}</div>`;
+  }
+
+  function renderProduct() {
+    const p = byId(draft.id);
+    const n = p.nut;
+    screens.product.innerHTML = `
+      <div class="p-hero"><img src="${img(p.id, 'hero')}" alt="" data-close-picker></div>
+      <header class="p-header">
+        <div class="p-controls">
+          <button class="glass-btn glass-btn--dark pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>
+          <span class="t-header-m-20">${p.name}</span>
+        </div>
+        <div class="nutrition">
+          <div><span class="t-body-m-12">${n.caf} мг</span><span class="t-body-r-12">кофеин</span></div>
+          <div><span class="t-body-m-12">${n.kcal} ккал</span><span class="t-body-r-12">энергия</span></div>
+          <div><span class="t-body-m-12">${fmtNum(n.p)} г</span><span class="t-body-r-12">белки</span></div>
+          <div><span class="t-body-m-12">${fmtNum(n.f)} г</span><span class="t-body-r-12">жиры</span></div>
+          <div><span class="t-body-m-12">${fmtNum(n.c)} г</span><span class="t-body-r-12">углеводы</span></div>
+        </div>
+      </header>
+      <div class="choices" id="choices"></div>
+      <div class="options" id="options">
+        ${optionDefs(p).map((d) => `<div class="opt glass ${d.key === 'vol' || d.key === 'milk' ? 'pressable' : ''}" data-opt="${d.key}" ${d.key === 'vol' || d.key === 'milk' ? 'role="button" tabindex="0"' : ''}>${optionInner(d)}</div>`).join('')}
+      </div>
+      <div class="p-mode glass">
+        <button class="t-btn-m-s" data-mode="1" aria-pressed="${draft.takeaway}">С собой</button>
+        <button class="t-btn-m-s" data-mode="0" aria-pressed="${!draft.takeaway}">На месте</button>
+      </div>
+      <div class="p-add glass">
+        <button class="pressable t-btn-m-l" data-add>${icon('plus')}<span id="pPrice">${rub(unitPrice(draft))}</span></button>
+      </div>`;
+    screens.product.classList.remove('is-picking');
+  }
+
+  function updateProduct() {
+    const p = byId(draft.id);
+    optionDefs(p).forEach((d) => {
+      const el = screens.product.querySelector(`[data-opt="${d.key}"]`);
+      el.innerHTML = optionInner(d);
+      el.classList.toggle('is-active', picking === d.key);
+    });
+    $('#pPrice').textContent = rub(unitPrice(draft));
+    screens.product.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === '1' ? draft.takeaway : !draft.takeaway)));
+  }
+
+  function renderChoices() {
+    const box = $('#choices');
+    const p = byId(draft.id);
+    let items = [];
+    if (picking === 'vol') {
+      items = [p.vol, p.vol + 100].map((v) => ({ val: v, head: `<span class="t-body-r-12">${v} мл</span>`, sel: draft.vol === v }));
+    } else if (picking === 'milk') {
+      items = MILKS.map(([k, l, pr]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span><span class="t-body-r-12">${pr ? `+ ${pr} ₽` : '0 ₽'}</span>`, sel: draft.milk === k }));
+    }
+    box.innerHTML = items.map((it, i) => `
+      <button class="choice ${it.sel ? 'is-selected' : 'glass'}" data-choice="${it.val}" style="animation-delay:${i * 30}ms" aria-pressed="${it.sel}">
+        <span class="choice__head">${it.head}</span>
+        <span class="choice__pick">${icon(it.sel ? 'checkmark' : 'plus', 20)}</span>
+      </button>`).join('');
+  }
+
+  function setPicking(key) {
+    const box = $('#choices');
+    picking = key;
+    screens.product.classList.toggle('is-picking', !!key);
+    if (key) {
+      box.classList.remove('is-closing');
+      box.classList.add('is-open');
+      renderChoices();
+      const el = screens.product.querySelector(`[data-opt="${key}"]`);
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    } else {
+      box.classList.remove('is-open');
+      box.classList.add('is-closing');
+      setTimeout(() => { if (!picking) { box.innerHTML = ''; box.classList.remove('is-closing'); } }, 160);
+    }
+    updateProduct();
+  }
+
+  screens.product.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-step],[data-opt],[data-choice],[data-back],[data-mode],[data-add],[data-close-picker]');
+    if (!t) return;
+    if (t.dataset.step) {
+      const [k, d] = t.dataset.step.split(':');
+      const min = k === 'shots' ? 1 : 0;
+      draft[k] = Math.max(min, Math.min(4, draft[k] + Number(d)));
+      if (picking) setPicking(null); else updateProduct();
+    } else if (t.dataset.choice) {
+      if (picking === 'vol') draft.vol = Number(t.dataset.choice);
+      else draft.milk = t.dataset.choice;
+      renderChoices();
+      updateProduct();
+      setTimeout(() => setPicking(null), 220);
+    } else if (t.dataset.opt) {
+      const k = t.dataset.opt;
+      if (k !== 'vol' && k !== 'milk') { if (picking) setPicking(null); return; }
+      setPicking(picking === k ? null : k);
+    } else if ('back' in t.dataset) {
+      pop();
+    } else if (t.dataset.mode) {
+      draft.takeaway = t.dataset.mode === '1';
+      updateProduct();
+    } else if ('add' in t.dataset) {
+      addToCart({ ...draft });
+      renderDock();
+      pop();
+    } else if ('closePicker' in t.dataset && picking) {
+      setPicking(null);
+    }
+  });
+  screens.product.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-opt]')) { e.preventDefault(); e.target.click(); }
+    if (e.key === 'Escape' && picking) setPicking(null);
+  });
+
+  /* ================================================================== CART */
+  function openCart() {
+    state.openRow = null;
+    renderCart();
+    push('cart');
+  }
+
+  const PAY = {
+    card: { icon: 'card', label: 'МИР 4312' },
+    id: { icon: 'person', label: 'Личный ID' },
+    cash: { icon: 'cash', label: 'Наличные' },
+  };
+
+  function renderCart() {
+    const st = STATUSES[state.status];
+    const sum = state.cart.reduce((a, it) => {
+      const n = byId(it.id).nut;
+      a.caf += n.caf * it.qty; a.kcal += n.kcal * it.qty; a.p += n.p * it.qty; a.f += n.f * it.qty; a.c += n.c * it.qty;
+      return a;
+    }, { caf: 0, kcal: 0, p: 0, f: 0, c: 0 });
+    const pay = PAY[state.payment];
+
+    screens.cart.innerHTML = `
+      <div class="scroll" id="cartScroll">
+        <div class="c-body">
+          <div class="c-group">
+            <div class="order-list">
+              ${state.cart.map((it) => {
+                const p = byId(it.id);
+                return `
+                <div class="order-row ${state.openRow === it.key ? 'is-open' : ''}" data-row="${it.key}">
+                  <div class="action-bar" aria-hidden="${state.openRow !== it.key}">
+                    <button data-set-mode="1" aria-pressed="${it.takeaway}">С собой</button>
+                    <button data-set-mode="0" aria-pressed="${!it.takeaway}">На месте</button>
+                  </div>
+                  <div class="order-item">
+                    <div class="order-item__img"><img src="${img(p.id, 'card')}" alt=""></div>
+                    <div class="order-item__body">
+                      <div class="order-item__head">
+                        <div>
+                          <div class="order-item__headline">
+                            <span class="t-body-r-14">${p.food ? '1 шт' : `${it.vol} мл`}</span>
+                            <button class="mode-toggle t-body-r-14" data-toggle-row aria-expanded="${state.openRow === it.key}">
+                              <span>${it.takeaway ? 'с собой' : 'на месте'}</span>${icon(state.openRow === it.key ? 'xmark' : 'chevron-right', 16)}
+                            </button>
+                          </div>
+                          <p class="t-body-r-16">${p.name}</p>
+                        </div>
+                        ${modsText(it) ? `<p class="order-item__mods t-body-r-12">${modsText(it)}</p>` : ''}
+                      </div>
+                      <div class="order-item__bottom">
+                        <span class="price t-body-r-18">${rub(unitPrice(it) * it.qty)}</span>
+                        <div class="stepper">
+                          <button class="round-btn pressable" data-qty="-1" aria-label="Убрать одну">${icon('minus')}</button>
+                          <span class="count t-btn-r-m">${it.qty}</span>
+                          <button class="round-btn pressable" data-qty="1" aria-label="Добавить ещё">${icon('plus')}</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+            <div class="c-nutrition nutrition">
+              <div><span class="t-body-m-12">${Math.round(sum.caf)} мг</span><span class="t-body-r-12">кофеин</span></div>
+              <div><span class="t-body-m-12">${Math.round(sum.kcal)} ккал</span><span class="t-body-r-12">энергия</span></div>
+              <div><span class="t-body-m-12">${fmtNum(sum.p)} г</span><span class="t-body-r-12">белки</span></div>
+              <div><span class="t-body-m-12">${fmtNum(sum.f)} г</span><span class="t-body-r-12">жиры</span></div>
+              <div><span class="t-body-m-12">${fmtNum(sum.c)} г</span><span class="t-body-r-12">углеводы</span></div>
+            </div>
+          </div>
+          <div class="c-group">
+            <p class="t-body-m-18">Попробуйте ещё</p>
+            <div class="upsell">
+              ${UPSELL.map((id) => { const p = byId(id); return `
+                <div class="mini">
+                  <div class="mini__img"><img src="${img(id, 'card')}" alt="" loading="lazy"></div>
+                  <div class="mini__body">
+                    <p class="t-body-r-14">${p.name}</p>
+                    <div class="mini__row">
+                      <span class="price t-body-r-14">${p.price}₽</span>
+                      <button class="mini__add" data-upsell="${id}" aria-label="Добавить ${p.name}">${icon('plus', 20)}</button>
+                    </div>
+                  </div>
+                </div>`; }).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+      <header class="c-header">
+        <div class="c-controls">
+          <button class="glass-btn pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>
+          <span class="t-header-m-20">Ваш заказ</span>
+          <button class="glass-btn trash pressable" data-clear aria-label="Очистить заказ">${icon('trash')}</button>
+        </div>
+        <div class="c-status">
+          <span class="status t-body-m-16" data-s="${state.status}">${st.label}</span>
+          <span class="timer t-btn-r-s">время ожидания ${icon('clock', 16)} ${st.wait} мин</span>
+        </div>
+      </header>
+      <footer class="checkout">
+        <div class="checkout__row">
+          <button class="pay-menu pressable" data-open-pay>
+            <span class="pay-menu__detail t-btn-r-s">Способ оплаты ${icon('chevron-right', 16)}</span>
+            <span class="pay-menu__method t-btn-r-s">${icon(pay.icon, 20)}${pay.label}</span>
+          </button>
+          <div class="total">
+            <span class="t-body-r-16">Итого</span>
+            <span class="t-body-m-24">${rub(cartTotal())}</span>
+          </div>
+        </div>
+        <button class="primary-btn pressable t-btn-m-l" data-pay>${state.payment === 'cash' ? 'Заказать' : 'Оплатить'}</button>
+      </footer>`;
+  }
+
+  function refreshCart() {
+    const sc = $('#cartScroll');
+    const top = sc ? sc.scrollTop : 0;
+    const up = screens.cart.querySelector('.upsell');
+    const left = up ? up.scrollLeft : 0;
+    renderCart();
+    $('#cartScroll').scrollTop = top;
+    screens.cart.querySelector('.upsell').scrollLeft = left;
+    renderDock();
+  }
+
+  screens.cart.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-qty],[data-toggle-row],[data-set-mode],[data-upsell],[data-back],[data-clear],[data-open-pay],[data-pay]');
+    if (!t) { if (state.openRow) { setOpenRow(null); } return; }
+    const row = t.closest('[data-row]');
+    const item = row && state.cart.find((x) => x.key === row.dataset.row);
+    if (t.dataset.qty) {
+      item.qty += Number(t.dataset.qty);
+      if (item.qty <= 0) state.cart = state.cart.filter((x) => x !== item);
+      if (!state.cart.length) { renderDock(); pop('home'); return; }
+      refreshCart();
+    } else if ('toggleRow' in t.dataset) {
+      setOpenRow(state.openRow === item.key ? null : item.key);
+    } else if (t.dataset.setMode) {
+      item.takeaway = t.dataset.setMode === '1';
+      const merged = state.cart.find((x) => x !== item && x.key === cartKey(item));
+      if (merged) { merged.qty += item.qty; state.cart = state.cart.filter((x) => x !== item); } else item.key = cartKey(item);
+      row.querySelectorAll('[data-set-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.setMode === '1') === item.takeaway)));
+      state.openRow = null;
+      row.classList.remove('is-open');
+      setTimeout(refreshCart, 260);
+    } else if (t.dataset.upsell) {
+      addToCart(defaultItem(byId(t.dataset.upsell)));
+      refreshCart();
+    } else if ('back' in t.dataset) {
+      pop();
+    } else if ('clear' in t.dataset) {
+      state.cart = [];
+      renderDock();
+      pop('home');
+    } else if ('openPay' in t.dataset) {
+      openSheet();
+    }
+    // [data-pay]: экрана успешной оплаты в макете нет — кнопка без перехода
+  });
+
+  function setOpenRow(key) {
+    state.openRow = key;
+    screens.cart.querySelectorAll('[data-row]').forEach((r) => {
+      const open = r.dataset.row === key;
+      r.classList.toggle('is-open', open);
+      r.querySelector('.action-bar').setAttribute('aria-hidden', String(!open));
+      const tg = r.querySelector('[data-toggle-row]');
+      tg.setAttribute('aria-expanded', String(open));
+      tg.querySelector('svg').outerHTML = icon(open ? 'xmark' : 'chevron-right', 16);
+    });
+  }
+
+  /* ================================================================== SHEET */
+  const overlay = $('#overlay');
+  const sheet = $('#sheet');
+
+  function renderSheet() {
+    sheet.innerHTML = `
+      <div class="sheet__controls">
+        <button class="sheet__close pressable" data-close-sheet aria-label="Закрыть">${icon('xmark')}</button>
+        <span class="t-header-m-20">Способ оплаты</span>
+      </div>
+      <div class="pay-list">
+        ${Object.entries(PAY).map(([k, v]) => `
+          <button class="pay-row" data-pay-method="${k}" aria-pressed="${state.payment === k}">
+            <span class="pay-row__content">${icon(v.icon)}<span class="t-btn-r-m">${v.label}</span></span>
+            <span class="check">${state.payment === k ? icon('checkmark') : ''}</span>
+          </button>`).join('')}
+      </div>
+      <button class="primary-btn pressable t-btn-m-l" data-add-method>Добавить способ оплаты</button>`;
+  }
+  function openSheet() {
+    renderSheet();
+    overlay.hidden = false; sheet.hidden = false;
+    sheet.classList.remove('is-hiding');
+    sheet.getBoundingClientRect();
+    requestAnimationFrame(() => { overlay.classList.add('is-visible'); sheet.classList.add('is-visible'); });
+    sheet.querySelector('[data-close-sheet]').focus({ preventScroll: true });
+  }
+  function closeSheet() {
+    overlay.classList.remove('is-visible');
+    sheet.classList.add('is-hiding');
+    sheet.classList.remove('is-visible');
+    setTimeout(() => { overlay.hidden = true; sheet.hidden = true; }, 300);
+  }
+  overlay.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  sheet.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-close-sheet],[data-pay-method]');
+    if (!t) return;
+    if (t.dataset.payMethod) {
+      state.payment = t.dataset.payMethod;
+      renderSheet();
+      refreshCart();
+      setTimeout(closeSheet, 180);
+    } else closeSheet();
+    // [data-add-method]: сценарий добавления карты в макете отсутствует
+  });
+
+  /* ------------------------------------------------------------------ Boot */
+  // На десктопе рамка телефона 375×812 масштабируется под высоту окна
+  const device = $('#app');
+  const fit = () => {
+    device.style.scale = '';
+    const fullscreen = getComputedStyle(device).borderTopLeftRadius === '0px';
+    if (fullscreen) return;
+    const s = Math.min(1, (innerHeight - 48) / 812, (innerWidth - 48) / 375);
+    device.style.scale = String(s);
+  };
+  addEventListener('resize', fit);
+  fit();
+  renderHome();
+})();
