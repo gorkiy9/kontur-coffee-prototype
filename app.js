@@ -159,7 +159,14 @@
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
     document.documentElement.classList.toggle('no-scroll', name === 'product');
     // на главной статус-бар в цвет белой шапки (fill/vibrant/primary)
-    $('meta[name="theme-color"]').setAttribute('content', name === 'home' ? '#ffffff' : PAGE_BG[name]);
+    // на деталке без цвета темы: панели браузера прозрачные, под ними фото
+    setThemeColor(name === 'home' ? '#ffffff' : name === 'product' ? null : PAGE_BG[name]);
+  }
+  function setThemeColor(color) {
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!color) { if (meta) meta.remove(); return; }
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+    meta.content = color;
   }
   const currentScroll = (name) => {
     const s = screens[name];
@@ -381,7 +388,6 @@
     const n = p.nut;
     screens.product.innerHTML = `
       <div class="p-hero"><img src="${img(p.id, 'hero')}" alt="" data-close-picker></div>
-      <div class="p-status" aria-hidden="true"></div>
       <header class="p-header">
         <div class="p-controls">
           <button class="glass-btn glass-btn--dark pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>
@@ -439,6 +445,11 @@
   function setPicking(key) {
     const box = $('#choices');
     picking = key;
+    if (key && isNative()) {
+      const im = screens.product.querySelector('.p-hero img');
+      const h = im.offsetHeight;
+      im.style.setProperty('--pick-s', ((h + 157) / h).toFixed(4));
+    }
     screens.product.classList.toggle('is-picking', !!key);
     if (key) {
       box.classList.remove('is-closing');

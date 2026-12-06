@@ -289,19 +289,6 @@ svg.ic { display: block; flex-shrink: 0; }
   transition: transform 450ms var(--ease-drawer);
 }
 .is-picking .p-hero img { transform: translateY(-157px); }
-/* Статус-бар залит тёмным фоном страницы (background/dark), как белая шапка
-   на главной: фиксированная полоса у верхнего края, фото уходит под неё. */
-.p-status {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  height: var(--sat); background: var(--background-dark); pointer-events: none;
-}
-.p-status::after {
-  /* мягкий край: фото, поднятое при выборе опции, не обрезается линией */
-  content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 24px;
-  background: linear-gradient(to bottom, var(--background-dark), rgba(34, 34, 34, 0));
-  opacity: 0; transition: opacity 450ms var(--ease-drawer);
-}
-.is-picking .p-status::after { opacity: 1; }
 
 .p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .p-controls {
@@ -529,31 +516,28 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .is-current .c-header,
 .native .is-current .checkout,
 .native .is-current .p-header,
-.native .is-current .p-status,
 .native .is-current .choices,
 .native .is-current .options,
 .native .is-current .p-mode,
 .native .is-current .p-add,
 .native .overlay,
 .native .sheet { position: fixed; }
-.native .is-current .p-hero { position: fixed; inset: 0; height: 100lvh; }
-/* Деталка на телефоне — отдельная страница без прокрутки. Фото тянется
-   до самого низа, под панель с адресной строкой: нижнего затухания из макета
-   здесь нет, иначе под панелью оставалась тёмная «обрезка». */
+/* Деталка на телефоне — отдельная страница без прокрутки, фото занимает
+   весь фон: и под статус-баром, и под панелью с адресной строкой, а браузер
+   сам размывает его под своими панелями (системный blur). Поэтому у краёв
+   экрана нет фиксированных слоёв с заливкой: фото и шапка лежат в документе
+   (absolute), фиксированы только плавающие контролы — не ближе 8px к краю. */
 .native.no-scroll, .native.no-scroll body { overflow: hidden; overscroll-behavior: none; }
-.native.no-scroll .device { min-height: 100svh; }
-.native .screen--product.is-current { height: 100svh; min-height: 100svh; overflow: hidden; touch-action: pan-x; }
+.native.no-scroll .device { min-height: 100lvh; }
+.native .screen--product.is-current { height: 100lvh; min-height: 100lvh; overflow: hidden; touch-action: pan-x; }
+.native .is-current .p-header { position: absolute; }
 .native .p-hero img {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532));
-  mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532));
+  -webkit-mask-image: none; mask-image: none;
+  transform-origin: 50% 0;
 }
-/* при выборе опции фото поднимается на 157px — низ закрывает затемнение */
-.native .p-hero::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 237px; pointer-events: none;
-  background: linear-gradient(to top, var(--background-dark) 157px, rgba(34, 34, 34, 0));
-  opacity: 0; transition: opacity 450ms var(--ease-drawer);
-}
-.native .is-picking .p-hero::after { opacity: 1; }
+/* При выборе опции фото поднимается на 157px и чуть увеличивается, чтобы
+   низ по-прежнему доходил до края экрана (--pick-s считает app.js) */
+.native .is-picking .p-hero img { transform: translateY(-157px) scale(var(--pick-s, 1)); }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
