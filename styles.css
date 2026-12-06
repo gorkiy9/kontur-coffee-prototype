@@ -532,6 +532,13 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .screen--product.is-current { height: 100lvh; min-height: 100lvh; overflow: hidden; touch-action: pan-x; }
 .native .is-current .p-header { position: absolute; }
 .native .screen--product .p-header { padding-top: var(--sat); }
+/* Фото и под статус-баром: на телефоне верхнего затухания нет, иначе под
+   статус-баром оставалась тёмная полоса. Низ затухает под адресной строкой,
+   как в макете. */
+.native .screen--product .p-hero img {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
+}
 .native .screen--product .p-mode,
 .native .screen--product .p-add { bottom: calc(16px + var(--sab)); }
 .native .screen--product .options { bottom: calc(96px + var(--sab)); }
