@@ -157,7 +157,15 @@
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
-    $('meta[name="theme-color"]').setAttribute('content', PAGE_BG[name]);
+    // на главной статус-бар красит шапка (см. setThemeColor в onScroll)
+    setThemeColor(name === 'home' ? homeThemeColor : PAGE_BG[name]);
+  }
+  let homeThemeColor = null; // null — статус-бар без цвета, контент уходит под него
+  function setThemeColor(color) {
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!color) { if (meta) meta.remove(); return; }
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+    if (meta.content !== color) meta.content = color;
   }
   const currentScroll = (name) => {
     const s = screens[name];
@@ -248,6 +256,7 @@
     const bar = $('#homeBar');
     const tabs = $('#tabs');
     const heroControls = $('.hero__controls');
+    const heroImg = $('.hero__img');
     const onScroll = () => {
       const y = currentScroll('home');
       // подписи hero гаснут, подходя к шапке, чтобы не просвечивать под градиентом
@@ -261,6 +270,12 @@
       header.classList.toggle('is-solid', solid);
       bar.classList.toggle('is-stuck', stuck);
       bar.classList.toggle('is-solid', solid);
+      // статус-бар получает цвет шапки только когда она залита
+      homeThemeColor = solid ? '#ffffff' : null; // fill/vibrant/primary
+      if (screens.home.classList.contains('is-current')) setThemeColor(homeThemeColor);
+      // оттягивание страницы вниз от верха (iOS bounce): фото растягивается вверх
+      const pull = isNative() ? Math.max(0, -window.scrollY) : 0;
+      heroImg.style.transform = pull ? `scale(${((heroImg.offsetHeight + pull) / heroImg.offsetHeight).toFixed(4)})` : '';
     };
     scroll.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });

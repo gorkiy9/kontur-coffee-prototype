@@ -188,13 +188,20 @@ svg.ic { display: block; flex-shrink: 0; }
   position: absolute; top: 0; left: 0; right: 0; z-index: 1;
   height: calc(128px + var(--sat)); pointer-events: none;
 }
-.home-bar::before,
-.home-bar::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease; }
-.home-bar::before { background: linear-gradient(to bottom, var(--gray-100), rgba(246, 246, 246, 0)); }
-.home-bar::after { background: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08); }
+.home-bar {
+  /* Заливка — только в залитом состоянии и настоящим background-color на самом
+     элементе: Safari красит статус-бар по фону фиксированного элемента сверху,
+     поэтому до этого момента шапка полностью прозрачна и статус-бар без цвета. */
+  background-color: transparent; box-shadow: 0 4px 16px rgba(34, 34, 34, 0);
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.home-bar::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 200ms ease;
+  background-image: linear-gradient(to bottom, var(--gray-100), rgba(246, 246, 246, 0));
+}
 .home-bar.is-stuck::before { opacity: 1; }
 .home-bar.is-solid::before { opacity: 0; }
-.home-bar.is-solid::after { opacity: 1; }
+.home-bar.is-solid { background-color: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08); }
 .home-header .sign {
   width: 160px; height: 24px;
   background: currentColor;
@@ -209,6 +216,7 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 .hero__img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transform-origin: 50% 100%; /* растягивается вверх при оттягивании страницы */
   /* Fade (маска из Figma): непрозрачно до 342px, к низу — в прозрачность */
   -webkit-mask-image: linear-gradient(to bottom, #000 67.64%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 67.64%, transparent 100%);
@@ -527,6 +535,8 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .overlay,
 .native .sheet { position: fixed; }
 .native .is-current .p-hero { position: fixed; inset: 0; height: 100lvh; }
+/* Фото может выходить вверх за пределы hero при оттягивании, по бокам — обрезается */
+.native .is-current .hero { overflow-x: clip; overflow-y: visible; }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
