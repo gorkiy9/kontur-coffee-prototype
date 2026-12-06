@@ -181,6 +181,19 @@
     if (sc) sc.scrollTop = y;
   };
 
+  // display: none сбрасывает прокрутку — запоминаем её и возвращаем
+  function park(s) {
+    if (s.hidden) return;
+    const sc = s.querySelector(':scope > .scroll');
+    if (sc) s.dataset.scroll = sc.scrollTop;
+    s.hidden = true;
+  }
+  function unpark(s) {
+    s.hidden = false;
+    const sc = s.querySelector(':scope > .scroll');
+    if (sc && s.dataset.scroll) { sc.scrollTop = +s.dataset.scroll; delete s.dataset.scroll; }
+  }
+
   let navToken = 0;
   function push(name) {
     const token = ++navToken;
@@ -199,9 +212,10 @@
     stack.push(name);
     setTimeout(() => {
       if (token !== navToken) return;
-      // экран под текущим прячется целиком: он не должен проступать,
-      // когда браузер сдвигает документ (панели Safari, отскок прокрутки)
-      stack.slice(0, -1).forEach((n) => screens[n].classList.add('is-parked'));
+      // экраны под текущим убираются из отрисовки целиком (display: none):
+      // иначе Safari видит фиксированный слой во весь экран и заливает
+      // его цветом статус-бар и панель с адресной строкой
+      stack.slice(0, -1).forEach((n) => park(screens[n]));
       makeCurrent(to, name);
     }, 440);
   }
@@ -213,12 +227,11 @@
     makeBackground(from);
     while (toName && stack.length > 1 && stack[stack.length - 1] !== toName) {
       const mid = screens[stack.pop()];
-      mid.hidden = true; mid.classList.remove('is-under', 'is-parked');
+      mid.hidden = true; mid.classList.remove('is-under');
     }
     const toN = stack[stack.length - 1];
     const to = screens[toN];
-    to.hidden = false;
-    to.classList.remove('is-parked');
+    unpark(to);
     from.classList.add('is-offscreen');
     to.classList.remove('is-under');
     setPageBg(toN);
@@ -445,11 +458,6 @@
   function setPicking(key) {
     const box = $('#choices');
     picking = key;
-    if (key && isNative()) {
-      const im = screens.product.querySelector('.p-hero img');
-      const h = im.offsetHeight;
-      im.style.setProperty('--pick-s', ((h + 157) / h).toFixed(4));
-    }
     screens.product.classList.toggle('is-picking', !!key);
     if (key) {
       box.classList.remove('is-closing');

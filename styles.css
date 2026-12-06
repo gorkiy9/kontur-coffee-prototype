@@ -134,8 +134,6 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 .screen.is-offscreen { transform: translateX(100%); }
 .screen.is-under { transform: translateX(-24%); }
-/* экран под текущим после перехода: не рисуется, но сохраняет прокрутку */
-.screen.is-parked { visibility: hidden; }
 
 .scroll {
   position: absolute; inset: 0;
@@ -281,8 +279,9 @@ svg.ic { display: block; flex-shrink: 0; }
 .screen--product { background: var(--background-dark); color: var(--text-vibrant-primary); }
 .p-hero { position: absolute; inset: 0; overflow: hidden; }
 .p-hero img {
-  /* композиция как в макете отсчитывается от низа статус-бара (--sat) */
-  position: absolute; left: 0; right: 0; top: calc(var(--sat) - 108px); height: calc(100% + 108px - var(--sat)); width: 100%;
+  /* как в макете: фото на весь экран, сверху (под статус-баром) и снизу
+     (под адресной строкой) растворяется в тёмный фон страницы */
+  position: absolute; left: 0; right: 0; top: -108px; height: calc(100% + 108px); width: 100%;
   object-fit: cover;
   -webkit-mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
@@ -522,22 +521,21 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .is-current .p-add,
 .native .overlay,
 .native .sheet { position: fixed; }
-/* Деталка на телефоне — отдельная страница без прокрутки, фото занимает
-   весь фон: и под статус-баром, и под панелью с адресной строкой, а браузер
-   сам размывает его под своими панелями (системный blur). Поэтому у краёв
-   экрана нет фиксированных слоёв с заливкой: фото и шапка лежат в документе
-   (absolute), фиксированы только плавающие контролы — не ближе 8px к краю. */
+/* Деталка на телефоне (макет 71:3487) — отдельная страница без прокрутки.
+   Фото лежит в документе на весь экран (100lvh), под панелями браузера,
+   и они остаются прозрачными с системным blur. Safari 26 заливает свою
+   панель сплошным цветом, если у края экрана есть фиксированный слой, поэтому:
+   фото и шапка — absolute, экраны под текущим убраны (display: none),
+   плавающие контролы — на 16px выше панели с адресной строкой. */
 .native.no-scroll, .native.no-scroll body { overflow: hidden; overscroll-behavior: none; }
 .native.no-scroll .device { min-height: 100lvh; }
 .native .screen--product.is-current { height: 100lvh; min-height: 100lvh; overflow: hidden; touch-action: pan-x; }
 .native .is-current .p-header { position: absolute; }
-.native .p-hero img {
-  -webkit-mask-image: none; mask-image: none;
-  transform-origin: 50% 0;
-}
-/* При выборе опции фото поднимается на 157px и чуть увеличивается, чтобы
-   низ по-прежнему доходил до края экрана (--pick-s считает app.js) */
-.native .is-picking .p-hero img { transform: translateY(-157px) scale(var(--pick-s, 1)); }
+.native .screen--product .p-header { padding-top: var(--sat); }
+.native .screen--product .p-mode,
+.native .screen--product .p-add { bottom: calc(16px + var(--sab)); }
+.native .screen--product .options { bottom: calc(96px + var(--sab)); }
+.native .screen--product .choices { bottom: calc(224px + var(--sab)); }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
