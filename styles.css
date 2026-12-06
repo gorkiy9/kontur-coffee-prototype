@@ -50,8 +50,8 @@
   /* Effects (Figma styles) */
   --shadow-blur: 0 4px 32px rgba(34, 34, 34, 0.08);   /* Blur Shadow */
   --blur-blur: blur(12px);                             /* Blur Shadow, background blur 24 */
-  --shadow-item: 0 4px 32px rgba(34, 34, 34, 0.04);   /* Item Shadow */
-  --shadow-dock: 0 4px 48px rgba(34, 34, 34, 0.08);   /* Dock Shadow */
+  --shadow-item: 0 4px 32px 2px rgba(34, 34, 34, 0.04);   /* Item Shadow */
+  --shadow-dock: 0 4px 48px 2px rgba(34, 34, 34, 0.08);   /* Dock Shadow */
 
   /* Статусы загрузки кофейни — в файле заданы hex-значениями, не токенами */
   --status-free: #00a948;
@@ -134,6 +134,13 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 .screen.is-offscreen { transform: translateX(100%); }
 .screen.is-under { transform: translateX(-24%); }
+/* Экран под новым слегка темнеет — глубина, как при push в iOS */
+.screen::after {
+  content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none;
+  background: #000; opacity: 0; transition: opacity 420ms var(--ease-drawer);
+}
+.screen.is-under::after { opacity: 0.16; }
+.native .screen.is-current::after { display: none; }
 
 .scroll {
   position: absolute; inset: 0;
@@ -173,22 +180,43 @@ svg.ic { display: block; flex-shrink: 0; }
 /* ==========================================================================
    HOME
    ========================================================================== */
+.screen--home { --hh: 80px; }                 /* высота шапки (макет 1) */
+.screen--home.has-order { --hh: 128px; }      /* шапка с плашкой заказа (макет 858) */
 .home-header {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  padding: 24px 16px 16px;
-  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 8px;
   color: var(--text-default-primary);
 }
+.home-header__controls { display: flex; align-items: center; justify-content: space-between; }
 .home-header .glass-btn { background: var(--fill-default-secondary); }
 /* Фон шапки: всегда белый с тенью (макет 14:1351). Когда табы прилипают
    к шапке, фон продлевается под них, и тень уходит под табы.
    Лежит под табами, над контентом. */
 .home-bar {
+  /* высокая белая плита, видимая часть задаётся сдвигом — так её рост
+     (появление плашки заказа, прилипание табов) анимируется transform'ом */
   position: absolute; top: 0; left: 0; right: 0; z-index: 1;
-  height: calc(88px + var(--sat)); pointer-events: none;
+  height: calc(240px + var(--sat)); pointer-events: none;
   background: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08);
+  transform: translateY(calc(var(--hh) + var(--sat) + var(--bar-extra, 0px) - 100%));
+  transition: transform 260ms var(--ease-out);
 }
-.home-bar.is-stuck { height: calc(136px + var(--sat)); }
+.home-bar.is-stuck { --bar-extra: 48px; }
+
+/* Плашка текущего заказа (макет 858) */
+.order-banner {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 8px 8px 8px 16px; border-radius: 100px;
+  background: var(--fill-default-secondary); text-align: left;
+  transition: transform 160ms var(--ease-out);
+}
+.order-banner:active { transform: scale(0.98); }
+.order-banner__no { color: var(--text-accent-primary); }
+.order-banner__timer { display: flex; align-items: center; gap: 4px; color: var(--text-default-primary); }
+.order-banner > svg { color: var(--icon-default-secondary); }
+.order-banner.is-new { animation: banner-in 460ms var(--ease-out) 300ms backwards; }
+@keyframes banner-in { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
 .home-header .sign {
   width: 160px; height: 24px;
   background: currentColor;
@@ -201,7 +229,8 @@ svg.ic { display: block; flex-shrink: 0; }
   position: relative; height: 542px; overflow: hidden;
 }
 .hero__img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  /* Content в макете: 523px, прижат к низу Hero, верх уходит под шапку */
+  position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 523px; object-fit: cover;
   /* Fade (маска из Figma): непрозрачно до 342px, к низу — в прозрачность */
   -webkit-mask-image: linear-gradient(to bottom, #000 67.64%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 67.64%, transparent 100%);
@@ -215,14 +244,13 @@ svg.ic { display: block; flex-shrink: 0; }
 .price-btn {
   display: flex; align-items: center; gap: 8px;
   padding: 12px 16px 12px 12px; border-radius: 100px;
-  background: var(--fill-vibrant-secondary);
-  backdrop-filter: var(--blur-blur); -webkit-backdrop-filter: var(--blur-blur);
-  box-shadow: var(--shadow-blur);
+  background: var(--fill-vibrant-primary);
+  box-shadow: var(--shadow-item);
   color: var(--text-accent-primary);
 }
 
 .tabs {
-  position: sticky; top: 88px; z-index: 2;
+  position: sticky; top: 80px; z-index: 2;
   display: flex; gap: 16px; justify-content: center; padding: 0 16px;
 }
 .tab { padding: 12px 0; color: var(--text-default-tretiary); transition: color 200ms ease; }
@@ -254,6 +282,8 @@ svg.ic { display: block; flex-shrink: 0; }
   border-radius: 100px; background: var(--fill-vibrant-primary); box-shadow: var(--shadow-dock);
   white-space: nowrap;
 }
+.dock.is-resizing { overflow: hidden; }
+.dock__status .status { transition: color 200ms ease; }
 .dock__status { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 16px; }
 .dock.has-cart .dock__status { align-items: flex-start; }
 .dock__cart {
@@ -291,7 +321,7 @@ svg.ic { display: block; flex-shrink: 0; }
    верх уходит выше, чтобы под статус-баром всегда было фото */
 .is-picking .p-hero img { top: -250px; left: -29px; width: calc(100% + 58px); height: calc(100% + 250px); }
 
-.p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .p-controls {
   position: relative; height: 48px; display: flex; align-items: center;
   transition: opacity 200ms var(--ease-out), transform 250ms var(--ease-out), height 300ms var(--ease-drawer), margin 300ms var(--ease-drawer);
@@ -374,25 +404,29 @@ svg.ic { display: block; flex-shrink: 0; }
    ========================================================================== */
 .c-header {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  padding: 24px 16px 16px; display: flex; flex-direction: column; gap: 16px;
+  padding: 16px; display: flex; flex-direction: column; gap: 16px;
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
 .c-controls { position: relative; display: flex; justify-content: space-between; align-items: center; }
 .c-controls .t-header-m-20 { position: absolute; left: 50%; transform: translateX(-50%); }
+.c-controls .glass-btn { box-shadow: var(--shadow-item); }
 .c-controls .trash { color: var(--icon-accent-primary); }
 .c-status {
   display: flex; justify-content: space-between; align-items: center;
   padding: 8px 16px; border-radius: 100px;
-  background: var(--fill-vibrant-primary);
+  background: var(--fill-vibrant-primary); box-shadow: var(--shadow-item);
 }
 .c-status .timer { display: flex; align-items: center; gap: 4px; }
 
-.c-body { padding: 142px 16px 196px; display: flex; flex-direction: column; gap: 24px; }
+.c-body { padding: 134px 16px 196px; display: flex; flex-direction: column; gap: 24px; }
 .c-group { display: flex; flex-direction: column; gap: 8px; }
 
 .order-list { background: var(--background-section); border-radius: 24px; overflow: hidden; }
 .order-row { position: relative; border-bottom: 0.5px solid var(--border-default); overflow: hidden; }
 .order-row:last-child { border-bottom: 0; }
+.order-row.is-new { animation: row-in 360ms var(--ease-out) backwards; }
+@keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
+.stepper.is-static .round-btn { pointer-events: none; }
 .order-item {
   position: relative; z-index: 1; display: flex; background: var(--background-section);
   transition: transform 320ms var(--ease-drawer);
@@ -467,6 +501,7 @@ svg.ic { display: block; flex-shrink: 0; }
   opacity: 0; transition: opacity 300ms ease;
 }
 .overlay.is-visible { opacity: 1; }
+
 .sheet {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 11;
   background: var(--background-section); border-top: 0.5px solid var(--border-default);
@@ -559,17 +594,54 @@ svg.ic { display: block; flex-shrink: 0; }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
-.home-header, .c-header, .p-header { padding-top: calc(24px + var(--sat)); }
-.hero { height: calc(542px + var(--sat)); }
-.tabs { top: calc(88px + var(--sat)); }
-.grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 136px - var(--sat)); }
+.home-header, .c-header, .p-header { padding-top: calc(16px + var(--sat)); }
+.hero { height: calc(var(--hh) + 438px + var(--sat)); }
+.tabs { top: calc(var(--hh) + var(--sat)); }
+.grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - var(--hh) - 48px - var(--sat)); }
 .native .grid { --screen-h: 100lvh; }
 .dock, .p-mode, .p-add { bottom: calc(8px + var(--sab)); }
 .options { bottom: calc(88px + var(--sab)); }
 .choices { bottom: calc(216px + var(--sab)); }
-.c-body { padding-top: calc(142px + var(--sat)); padding-bottom: calc(196px + var(--sab)); }
+.c-body { padding-top: calc(134px + var(--sat)); padding-bottom: calc(196px + var(--sab)); }
 .checkout { padding-bottom: calc(24px + var(--sab)); }
 .sheet { padding-bottom: calc(16px + var(--sab)); }
+
+/* ---------- Детали заказа (макет 860) ---------- */
+.sheet.sheet--order {
+  top: calc(24px + var(--sat)); padding: 0; gap: 0; overflow: hidden;
+  /* белый фон: Safari 26 красит свою нижнюю панель цветом фиксированного слоя у края */
+  background: var(--background-section); border-top: 0;
+}
+.os-head { position: relative; display: flex; align-items: center; padding: 16px 16px 0; background: var(--gray-100); }
+.os-head .sheet__close { background: var(--fill-vibrant-primary); }
+.os-title {
+  position: absolute; left: 50%; top: 40px; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; white-space: nowrap;
+}
+.os-timer { display: flex; align-items: center; gap: 4px; }
+.os-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px; scrollbar-width: none; background: var(--gray-100);
+}
+.os-body::-webkit-scrollbar { display: none; }
+.os-body .c-group { filter: drop-shadow(0 4px 16px rgba(34, 34, 34, 0.04)); }
+.os-checkout {
+  background: var(--background-section); box-shadow: 0 -4px 32px rgba(34, 34, 34, 0.08);
+  padding: 16px 16px calc(16px + var(--sab)); display: flex; flex-direction: column; gap: 16px;
+}
+.os-checkout .pay-menu { cursor: default; }
+.cancel-btn {
+  height: 56px; width: 100%; border-radius: 100px; padding: 12px 16px;
+  background: var(--fill-default-secondary); color: var(--status-full);
+  transition: transform 160ms var(--ease-out);
+}
+.cancel-btn:active { transform: scale(0.97); }
+/* содержимое шторки заказа проявляется вслед за ней */
+.sheet--order.is-visible .os-body,
+.sheet--order.is-visible .os-title { animation: sheet-content-in 420ms var(--ease-out) 80ms backwards; }
+@keyframes sheet-content-in { from { opacity: 0; transform: translateY(12px); } }
+.sheet--order.is-visible .os-title { animation-name: title-in; }
+@keyframes title-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } }
 
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -578,7 +650,10 @@ svg.ic { display: block; flex-shrink: 0; }
   .screen.is-under { transform: none; }
   .sheet { transform: none; opacity: 0; }
   .sheet.is-visible { opacity: 1; }
-  .card, .choice { animation-name: fade-only; }
+  .card, .choice, .order-row.is-new, .order-banner.is-new,
+  .sheet--order.is-visible .os-body, .sheet--order.is-visible .os-title { animation-name: fade-only; }
+  .home-bar { transition-property: none; }
+  .screen::after { transition-duration: 0ms; }
   @keyframes fade-only { from { opacity: 0; } }
 }
 

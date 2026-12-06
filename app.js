@@ -85,7 +85,9 @@
     cart: [], // {key, id, qty, vol, shots, milk, sugar, takeaway}
     payment: 'card',
     openRow: null,
+    order: null, // {no, items, total, payment, wait} — оплаченный заказ (макеты 858–860)
   };
+  let orderSeq = 28;
 
   /* ------------------------------------------------------------------ Helpers */
   const $ = (s, r = document) => r.querySelector(s);
@@ -97,6 +99,12 @@
     return c;
   };
   const fmtNum = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+  /* Motion — те же кривые, что в styles.css */
+  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+  const EASE_DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  const reduceMQ = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = () => reduceMQ.matches;
 
   const unitPrice = (it) => {
     const p = byId(it.id);
@@ -248,11 +256,14 @@
     screens.home.innerHTML = `
       <div class="home-bar" id="homeBar" aria-hidden="true"></div>
       <header class="home-header" id="homeHeader">
-        <div>
-          <div class="sign" role="img" aria-label="Контур Кофе"></div>
-          <p class="subtitle t-body-r-14">2 этаж, до 22:00</p>
+        <div class="home-header__controls">
+          <div>
+            <div class="sign" role="img" aria-label="Контур Кофе"></div>
+            <p class="subtitle t-body-r-14">2 этаж, до 22:00</p>
+          </div>
+          <button class="glass-btn pressable" aria-label="Профиль">${icon('person')}</button>
         </div>
-        <button class="glass-btn pressable" aria-label="Профиль">${icon('person')}</button>
+        <div id="orderSlot"></div>
       </header>
       <div class="scroll" id="homeScroll">
         <div class="hero">
@@ -273,6 +284,7 @@
       <div class="dock" id="dock"></div>`;
     renderGrid();
     renderDock();
+    renderOrderBanner();
 
     const scroll = $('#homeScroll');
     const header = $('#homeHeader');
@@ -304,29 +316,102 @@
       </button>`).join('');
   }
 
-  function renderDock() {
+  /* Плашка заказа в шапке (858). isNew — плашка проявляется после возврата на главную */
+  function renderOrderBanner(isNew = false) {
+    const o = state.order;
+    screens.home.classList.toggle('has-order', !!o);
+    $('#orderSlot').innerHTML = o ? `
+      <button class="order-banner ${isNew ? 'is-new' : ''}" data-open-order aria-label="Заказ №${o.no}, готовится, ${o.wait} мин">
+        <span class="order-banner__no t-body-m-16">Заказ №${o.no}</span>
+        <span class="order-banner__timer t-btn-r-s">Готовится ${icon('clock', 16)}${o.wait} мин</span>
+        ${icon('chevron-right')}
+      </button>` : '';
+  }
+
+  /* Отмена: плашка гаснет, шапка сжимается, контент мягко поднимается (FLIP) */
+  function removeOrderBanner() {
+    const banner = $('.order-banner');
+    const done = () => {
+      state.order = null;
+      renderOrderBanner();
+      if (reduced()) return;
+      $('#homeScroll').animate([{ transform: 'translateY(48px)' }, { transform: 'none' }], { duration: 420, easing: EASE_DRAWER });
+    };
+    if (!banner || reduced()) { done(); return; }
+    banner.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], { duration: 160, easing: EASE_OUT, fill: 'forwards' })
+      .finished.then(done);
+  }
+
+  /* Док обновляется по месту, а не перерисовкой: иначе входные анимации
+     (@starting-style) проигрывались бы у всех миниатюр при каждом добавлении.
+     Изменение ширины плавно доводится (dock — маленький абсолютный слой). */
+  function renderDock({ pulse = 0 } = {}) {
     const dock = $('#dock');
+    if (!dock) return;
     const st = STATUSES[state.status];
     const has = state.cart.length > 0;
+    const before = dock.offsetWidth;
+    const orders = `${st.orders} ${plural(st.orders, 'заказ', 'заказа', 'заказов')}`;
+
+    let status = dock.querySelector('.dock__status');
+    if (!status) {
+      dock.innerHTML = `<button class="dock__status" data-cycle-status><span class="status t-body-m-16"></span><span class="dock__orders t-body-r-12"></span></button>`;
+      status = dock.querySelector('.dock__status');
+    }
+    status.setAttribute('aria-label', `Загрузка кофейни: ${st.label}, ${orders}`);
+    const label = status.querySelector('.status');
+    label.dataset.s = state.status; label.textContent = st.label;
+    status.querySelector('.dock__orders').textContent = orders;
+
+    let cart = dock.querySelector('.dock__cart');
+    let items = dock.querySelector('.dock__items');
+    if (has && !cart) {
+      dock.insertAdjacentHTML('beforeend', `
+        <button class="dock__cart pressable" data-go-cart aria-label="Открыть заказ">
+          <span class="dock__timer t-btn-r-s"></span><span class="dock__total t-btn-r-l"></span>
+        </button>
+        <button class="dock__items" data-go-cart aria-label="Открыть заказ" tabindex="-1"></button>`);
+      cart = dock.querySelector('.dock__cart');
+      items = dock.querySelector('.dock__items');
+    } else if (!has && cart) {
+      cart.remove(); items.remove(); cart = null;
+    }
     dock.classList.toggle('has-cart', has);
-    const thumbs = [...new Set(state.cart.map((x) => x.id))].slice(-3).reverse();
-    dock.innerHTML = `
-      <button class="dock__status" data-cycle-status aria-label="Загрузка кофейни: ${st.label}, ${st.orders} ${plural(st.orders, 'заказ', 'заказа', 'заказов')}">
-        <span class="status t-body-m-16" data-s="${state.status}">${st.label}</span>
-        <span class="t-body-r-12">${st.orders} ${plural(st.orders, 'заказ', 'заказа', 'заказов')}</span>
-      </button>
-      ${has ? `
-      <button class="dock__cart pressable" data-go-cart aria-label="Открыть заказ">
-        <span class="dock__timer t-btn-r-s">${icon('clock', 16)}${st.wait} мин</span>
-        <span class="t-btn-r-l">${cartTotal()}₽</span>
-      </button>
-      <button class="dock__items" data-go-cart aria-label="Открыть заказ">
-        ${thumbs.map((id, i) => `<span class="dock__item" style="z-index:${thumbs.length - i}"><img src="${img(id, 'card')}" alt=""></span>`).join('')}
-      </button>` : ''}`;
+
+    if (cart) {
+      cart.querySelector('.dock__timer').innerHTML = `${icon('clock', 16)}${st.wait} мин`;
+      cart.querySelector('.dock__total').textContent = `${cartTotal()}₽`;
+      const want = [...new Set(state.cart.map((x) => x.id))].slice(-3).reverse();
+      const have = new Map([...items.children].map((el) => [el.dataset.id, el]));
+      have.forEach((el, id) => { if (!want.includes(id)) el.remove(); });
+      want.forEach((id, i) => {
+        let el = have.get(id);
+        if (!el) {
+          el = document.createElement('span');
+          el.className = 'dock__item'; el.dataset.id = id;
+          el.innerHTML = `<img src="${img(id, 'card')}" alt="">`;
+        }
+        el.style.zIndex = want.length - i;
+        if (items.children[i] !== el) items.insertBefore(el, items.children[i] || null);
+      });
+    }
+
+    if (reduced()) return;
+    const after = dock.offsetWidth;
+    if (before && after !== before) {
+      dock.classList.add('is-resizing');
+      dock.animate([{ width: `${before}px` }, { width: `${after}px` }], { duration: 380, easing: EASE_DRAWER })
+        .finished.finally(() => dock.classList.remove('is-resizing'));
+    }
+    if (pulse && has) {
+      // отклик на добавление: док коротко «вдыхает»
+      cart.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
+        { duration: 360, delay: pulse === 'late' ? 380 : 0, easing: EASE_OUT });
+    }
   }
 
   screens.home.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-quick],[data-go-cart],[data-cycle-status]');
+    const t = e.target.closest('[data-tab],[data-open],[data-quick],[data-go-cart],[data-cycle-status],[data-open-order]');
     if (!t) return;
     if (t.dataset.tab) {
       if (t.dataset.tab === state.tab) return;
@@ -338,11 +423,13 @@
       renderGrid();
     } else if (t.dataset.open) {
       const p = byId(t.dataset.open);
-      if (p.food) { addToCart(defaultItem(p)); renderDock(); return; }
+      if (p.food) { addToCart(defaultItem(p)); renderDock({ pulse: 1 }); return; }
       openProduct(p);
     } else if (t.dataset.quick) {
       addToCart(defaultItem(byId(t.dataset.quick)));
-      renderDock();
+      renderDock({ pulse: 1 });
+    } else if ('openOrder' in t.dataset) {
+      openSheet('order');
     } else if ('goCart' in t.dataset) {
       openCart();
     } else if ('cycleStatus' in t.dataset) {
@@ -499,7 +586,7 @@
       updateProduct();
     } else if ('add' in t.dataset) {
       addToCart({ ...draft });
-      renderDock();
+      renderDock({ pulse: 'late' });
       pop();
     } else if ('closePicker' in t.dataset && picking) {
       setPicking(null);
@@ -523,13 +610,73 @@
     cash: { icon: 'cash', label: 'Наличные' },
   };
 
-  function renderCart() {
+  const nutritionSum = (items) => items.reduce((a, it) => {
+    const n = byId(it.id).nut;
+    a.caf += n.caf * it.qty; a.kcal += n.kcal * it.qty; a.p += n.p * it.qty; a.f += n.f * it.qty; a.c += n.c * it.qty;
+    return a;
+  }, { caf: 0, kcal: 0, p: 0, f: 0, c: 0 });
+
+  const nutritionHTML = (items) => {
+    const sum = nutritionSum(items);
+    return `
+      <div class="c-nutrition nutrition">
+        <div><span class="t-body-m-12">${Math.round(sum.caf)} мг</span><span class="t-body-r-12">кофеин</span></div>
+        <div><span class="t-body-m-12">${Math.round(sum.kcal)} ккал</span><span class="t-body-r-12">энергия</span></div>
+        <div><span class="t-body-m-12">${fmtNum(sum.p)} г</span><span class="t-body-r-12">белки</span></div>
+        <div><span class="t-body-m-12">${fmtNum(sum.f)} г</span><span class="t-body-r-12">жиры</span></div>
+        <div><span class="t-body-m-12">${fmtNum(sum.c)} г</span><span class="t-body-r-12">углеводы</span></div>
+      </div>`;
+  };
+
+  /* Строка заказа. readonly — в оплаченном заказе (860): без переключателя
+     «с собой / на месте», количество только показывается */
+  function rowHTML(it, { readonly = false, isNew = false } = {}) {
+    const p = byId(it.id);
+    const open = !readonly && state.openRow === it.key;
+    const mode = it.takeaway ? 'с собой' : 'на месте';
+    return `
+      <div class="order-row ${open ? 'is-open' : ''} ${isNew ? 'is-new' : ''}" ${readonly ? '' : `data-row="${it.key}"`}>
+        ${readonly ? '' : `
+        <div class="action-bar" aria-hidden="${!open}">
+          <button data-set-mode="1" aria-pressed="${it.takeaway}">С собой</button>
+          <button data-set-mode="0" aria-pressed="${!it.takeaway}">На месте</button>
+        </div>`}
+        <div class="order-item">
+          <div class="order-item__img"><img src="${img(p.id, 'card')}" alt=""></div>
+          <div class="order-item__body">
+            <div class="order-item__head">
+              <div>
+                <div class="order-item__headline">
+                  <span class="t-body-r-14">${p.food ? '1 шт' : `${it.vol} мл`}</span>
+                  ${readonly
+                    ? `<span class="mode-toggle t-body-r-14">${mode}</span>`
+                    : `<button class="mode-toggle t-body-r-14" data-toggle-row aria-expanded="${open}"><span>${mode}</span>${icon(open ? 'xmark' : 'chevron-right', 16)}</button>`}
+                </div>
+                <p class="t-body-r-16">${p.name}</p>
+              </div>
+              ${modsText(it) ? `<p class="order-item__mods t-body-r-12">${modsText(it)}</p>` : ''}
+            </div>
+            <div class="order-item__bottom">
+              <span class="price t-body-r-18">${rub(unitPrice(it) * it.qty)}</span>
+              ${readonly ? `
+              <div class="stepper is-static" aria-label="${it.qty} шт">
+                <span class="round-btn" aria-hidden="true">${icon('minus')}</span>
+                <span class="count t-btn-r-m">${it.qty}</span>
+                <span class="round-btn" aria-hidden="true">${icon('plus')}</span>
+              </div>` : `
+              <div class="stepper">
+                <button class="round-btn pressable" data-qty="-1" aria-label="Убрать одну">${icon('minus')}</button>
+                <span class="count t-btn-r-m">${it.qty}</span>
+                <button class="round-btn pressable" data-qty="1" aria-label="Добавить ещё">${icon('plus')}</button>
+              </div>`}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderCart(newKeys = []) {
     const st = STATUSES[state.status];
-    const sum = state.cart.reduce((a, it) => {
-      const n = byId(it.id).nut;
-      a.caf += n.caf * it.qty; a.kcal += n.kcal * it.qty; a.p += n.p * it.qty; a.f += n.f * it.qty; a.c += n.c * it.qty;
-      return a;
-    }, { caf: 0, kcal: 0, p: 0, f: 0, c: 0 });
     const pay = PAY[state.payment];
 
     screens.cart.innerHTML = `
@@ -537,49 +684,9 @@
         <div class="c-body">
           <div class="c-group">
             <div class="order-list">
-              ${state.cart.map((it) => {
-                const p = byId(it.id);
-                return `
-                <div class="order-row ${state.openRow === it.key ? 'is-open' : ''}" data-row="${it.key}">
-                  <div class="action-bar" aria-hidden="${state.openRow !== it.key}">
-                    <button data-set-mode="1" aria-pressed="${it.takeaway}">С собой</button>
-                    <button data-set-mode="0" aria-pressed="${!it.takeaway}">На месте</button>
-                  </div>
-                  <div class="order-item">
-                    <div class="order-item__img"><img src="${img(p.id, 'card')}" alt=""></div>
-                    <div class="order-item__body">
-                      <div class="order-item__head">
-                        <div>
-                          <div class="order-item__headline">
-                            <span class="t-body-r-14">${p.food ? '1 шт' : `${it.vol} мл`}</span>
-                            <button class="mode-toggle t-body-r-14" data-toggle-row aria-expanded="${state.openRow === it.key}">
-                              <span>${it.takeaway ? 'с собой' : 'на месте'}</span>${icon(state.openRow === it.key ? 'xmark' : 'chevron-right', 16)}
-                            </button>
-                          </div>
-                          <p class="t-body-r-16">${p.name}</p>
-                        </div>
-                        ${modsText(it) ? `<p class="order-item__mods t-body-r-12">${modsText(it)}</p>` : ''}
-                      </div>
-                      <div class="order-item__bottom">
-                        <span class="price t-body-r-18">${rub(unitPrice(it) * it.qty)}</span>
-                        <div class="stepper">
-                          <button class="round-btn pressable" data-qty="-1" aria-label="Убрать одну">${icon('minus')}</button>
-                          <span class="count t-btn-r-m">${it.qty}</span>
-                          <button class="round-btn pressable" data-qty="1" aria-label="Добавить ещё">${icon('plus')}</button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>`;
-              }).join('')}
+              ${state.cart.map((it) => rowHTML(it, { isNew: newKeys.includes(it.key) })).join('')}
             </div>
-            <div class="c-nutrition nutrition">
-              <div><span class="t-body-m-12">${Math.round(sum.caf)} мг</span><span class="t-body-r-12">кофеин</span></div>
-              <div><span class="t-body-m-12">${Math.round(sum.kcal)} ккал</span><span class="t-body-r-12">энергия</span></div>
-              <div><span class="t-body-m-12">${fmtNum(sum.p)} г</span><span class="t-body-r-12">белки</span></div>
-              <div><span class="t-body-m-12">${fmtNum(sum.f)} г</span><span class="t-body-r-12">жиры</span></div>
-              <div><span class="t-body-m-12">${fmtNum(sum.c)} г</span><span class="t-body-r-12">углеводы</span></div>
-            </div>
+            ${nutritionHTML(state.cart)}
           </div>
           <div class="c-group">
             <p class="t-body-m-18">Попробуйте ещё</p>
@@ -625,11 +732,11 @@
       </footer>`;
   }
 
-  function refreshCart() {
+  function refreshCart(newKeys) {
     const top = currentScroll('cart');
     const up = screens.cart.querySelector('.upsell');
     const left = up ? up.scrollLeft : 0;
-    renderCart();
+    renderCart(newKeys);
     setCurrentScroll('cart', top);
     screens.cart.querySelector('.upsell').scrollLeft = left;
     renderDock();
@@ -642,8 +749,12 @@
     const item = row && state.cart.find((x) => x.key === row.dataset.row);
     if (t.dataset.qty) {
       item.qty += Number(t.dataset.qty);
-      if (item.qty <= 0) state.cart = state.cart.filter((x) => x !== item);
-      if (!state.cart.length) { renderDock(); pop('home'); return; }
+      if (item.qty <= 0) {
+        state.cart = state.cart.filter((x) => x !== item);
+        if (!state.cart.length) { renderDock(); pop('home'); return; }
+        collapseRow(row).then(() => refreshCart());
+        return;
+      }
       refreshCart();
     } else if ('toggleRow' in t.dataset) {
       setOpenRow(state.openRow === item.key ? null : item.key);
@@ -656,8 +767,9 @@
       row.classList.remove('is-open');
       setTimeout(refreshCart, 260);
     } else if (t.dataset.upsell) {
+      const keys = state.cart.map((x) => x.key);
       addToCart(defaultItem(byId(t.dataset.upsell)));
-      refreshCart();
+      refreshCart(state.cart.map((x) => x.key).filter((k) => !keys.includes(k)));
     } else if ('back' in t.dataset) {
       pop();
     } else if ('clear' in t.dataset) {
@@ -665,10 +777,38 @@
       renderDock();
       pop('home');
     } else if ('openPay' in t.dataset) {
-      openSheet();
+      openSheet('pay');
+    } else if ('pay' in t.dataset) {
+      placeOrder();
     }
-    // [data-pay]: экрана успешной оплаты в макете нет — кнопка без перехода
   });
+
+  /* Строка уходит: гаснет и схлопывается по высоте (как аккордеон), затем перерисовка */
+  function collapseRow(row) {
+    if (reduced()) return Promise.resolve();
+    const h = row.offsetHeight;
+    row.style.overflow = 'hidden';
+    return row.animate([
+      { height: `${h}px`, opacity: 1 },
+      { height: '0px', opacity: 0, borderBottomWidth: '0px' },
+    ], { duration: 260, easing: EASE_OUT, fill: 'forwards' }).finished;
+  }
+
+  /* Оплата → заказ №N (858): корзина очищается, на главной в шапке появляется плашка */
+  function placeOrder() {
+    const st = STATUSES[state.status];
+    state.order = {
+      no: orderSeq++,
+      items: state.cart.map((x) => ({ ...x })),
+      total: cartTotal(),
+      payment: state.payment,
+      wait: st.wait,
+    };
+    state.cart = [];
+    renderDock();
+    renderOrderBanner(true);
+    pop('home');
+  }
 
   function setOpenRow(key) {
     state.openRow = key;
@@ -686,7 +826,7 @@
   const overlay = $('#overlay');
   const sheet = $('#sheet');
 
-  function renderSheet() {
+  function renderPaySheet() {
     sheet.innerHTML = `
       <div class="sheet__controls">
         <button class="sheet__close pressable" data-close-sheet aria-label="Закрыть">${icon('xmark')}</button>
@@ -701,30 +841,78 @@
       </div>
       <button class="primary-btn pressable t-btn-m-l" data-add-method>Добавить способ оплаты</button>`;
   }
-  function openSheet() {
-    renderSheet();
+
+  /* Детали оплаченного заказа (860) */
+  function renderOrderSheet() {
+    const o = state.order;
+    const pay = PAY[o.payment];
+    sheet.innerHTML = `
+      <div class="os-head">
+        <button class="sheet__close pressable" data-close-sheet aria-label="Закрыть">${icon('xmark')}</button>
+        <div class="os-title">
+          <span class="t-header-m-20">Заказ №${o.no}</span>
+          <span class="os-timer t-btn-r-s">Готовится ${icon('clock', 16)}${o.wait} мин</span>
+        </div>
+      </div>
+      <div class="os-body">
+        <div class="c-group">
+          <div class="order-list">${o.items.map((it) => rowHTML(it, { readonly: true })).join('')}</div>
+          ${nutritionHTML(o.items)}
+        </div>
+      </div>
+      <footer class="os-checkout">
+        <div class="checkout__row">
+          <div class="pay-menu">
+            <span class="pay-menu__detail t-btn-r-s">Способ оплаты</span>
+            <span class="pay-menu__method t-btn-r-s">${icon(pay.icon, 20)}${pay.label}</span>
+          </div>
+          <div class="total">
+            <span class="t-body-r-16">Оплачено</span>
+            <span class="t-body-m-24">${rub(o.total)}</span>
+          </div>
+        </div>
+        <button class="cancel-btn pressable t-btn-m-l" data-cancel-order>Отменить</button>
+      </footer>`;
+  }
+
+  let sheetKind = null;
+  let sheetTimer = 0;
+  function openSheet(kind) {
+    clearTimeout(sheetTimer);
+    sheetKind = kind;
+    if (kind === 'order') renderOrderSheet(); else renderPaySheet();
+    sheet.classList.toggle('sheet--order', kind === 'order');
+    sheet.setAttribute('aria-label', kind === 'order' ? `Заказ №${state.order.no}` : 'Способ оплаты');
     overlay.hidden = false; sheet.hidden = false;
     sheet.classList.remove('is-hiding');
     sheet.getBoundingClientRect();
     requestAnimationFrame(() => { overlay.classList.add('is-visible'); sheet.classList.add('is-visible'); });
     sheet.querySelector('[data-close-sheet]').focus({ preventScroll: true });
+    // статус-бар и панели Safari — в цвет затемнения (background/overlay поверх
+    // светлого экрана): Safari 26 берёт их цвет из фона страницы, а не из theme-color
+    setThemeColor('#4e4e4e');
+    document.documentElement.style.setProperty('--page-bg', '#4c4c4c');
   }
   function closeSheet() {
     overlay.classList.remove('is-visible');
     sheet.classList.add('is-hiding');
     sheet.classList.remove('is-visible');
-    setTimeout(() => { overlay.hidden = true; sheet.hidden = true; }, 300);
+    setPageBg(stack[stack.length - 1]);
+    sheetTimer = setTimeout(() => { overlay.hidden = true; sheet.hidden = true; sheetKind = null; }, 300);
   }
   overlay.addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
   sheet.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-close-sheet],[data-pay-method]');
+    const t = e.target.closest('[data-close-sheet],[data-pay-method],[data-cancel-order]');
     if (!t) return;
     if (t.dataset.payMethod) {
       state.payment = t.dataset.payMethod;
-      renderSheet();
+      renderPaySheet();
       refreshCart();
       setTimeout(closeSheet, 180);
+    } else if ('cancelOrder' in t.dataset) {
+      closeSheet();
+      setTimeout(removeOrderBanner, 240);
     } else closeSheet();
     // [data-add-method]: сценарий добавления карты в макете отсутствует
   });
