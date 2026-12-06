@@ -537,6 +537,23 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .overlay,
 .native .sheet { position: fixed; }
 .native .is-current .p-hero { position: fixed; inset: 0; height: 100lvh; }
+/* Деталка на телефоне — отдельная страница без прокрутки. Фото тянется
+   до самого низа, под панель с адресной строкой: нижнего затухания из макета
+   здесь нет, иначе под панелью оставалась тёмная «обрезка». */
+.native.no-scroll, .native.no-scroll body { overflow: hidden; overscroll-behavior: none; }
+.native.no-scroll .device { min-height: 100svh; }
+.native .screen--product.is-current { height: 100svh; min-height: 100svh; overflow: hidden; touch-action: pan-x; }
+.native .p-hero img {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532));
+  mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532));
+}
+/* при выборе опции фото поднимается на 157px — низ закрывает затемнение */
+.native .p-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 237px; pointer-events: none;
+  background: linear-gradient(to top, var(--background-dark) 157px, rgba(34, 34, 34, 0));
+  opacity: 0; transition: opacity 450ms var(--ease-drawer);
+}
+.native .is-picking .p-hero::after { opacity: 1; }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */

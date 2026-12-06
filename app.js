@@ -157,6 +157,7 @@
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
+    document.documentElement.classList.toggle('no-scroll', name === 'product');
     // на главной статус-бар в цвет белой шапки (fill/vibrant/primary)
     $('meta[name="theme-color"]').setAttribute('content', name === 'home' ? '#ffffff' : PAGE_BG[name]);
   }
@@ -198,6 +199,7 @@
     }, 440);
   }
   function pop(toName) {
+    if (stack.length < 2) return; // повторное «Назад» во время анимации
     const token = ++navToken;
     const fromName = stack.pop();
     const from = screens[fromName];
