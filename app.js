@@ -215,6 +215,7 @@
   function renderHome() {
     const featured = byId('latte');
     screens.home.innerHTML = `
+      <div class="home-bar" id="homeBar" aria-hidden="true"></div>
       <header class="home-header" id="homeHeader">
         <div>
           <div class="sign" role="img" aria-label="Контур Кофе"></div>
@@ -244,12 +245,22 @@
 
     const scroll = $('#homeScroll');
     const header = $('#homeHeader');
+    const bar = $('#homeBar');
     const tabs = $('#tabs');
+    const heroControls = $('.hero__controls');
     const onScroll = () => {
       const y = currentScroll('home');
-      const stuck = tabs.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + 0.5 && y > 0;
-      header.classList.toggle('is-solid', y > 330);
-      tabs.classList.toggle('is-stuck', stuck);
+      // подписи hero гаснут, подходя к шапке, чтобы не просвечивать под градиентом
+      const gap = heroControls.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+      heroControls.style.opacity = Math.max(0, Math.min(1, gap / 48)).toFixed(3);
+      // табы прилипли к шапке → градиент; контент ушёл под шапку → белая шапка с тенью
+      const tabsTop = tabs.getBoundingClientRect().top;
+      const stuck = y > 0 && tabsTop <= header.getBoundingClientRect().bottom + 0.5;
+      const solid = stuck && $('#grid').getBoundingClientRect().top < tabs.getBoundingClientRect().bottom - 8;
+      header.classList.toggle('is-dark', y > 330);
+      header.classList.toggle('is-solid', solid);
+      bar.classList.toggle('is-stuck', stuck);
+      bar.classList.toggle('is-solid', solid);
     };
     scroll.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });
