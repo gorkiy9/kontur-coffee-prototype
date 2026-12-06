@@ -511,7 +511,9 @@ svg.ic { display: block; flex-shrink: 0; }
   --sab: env(safe-area-inset-bottom, 0px);
 }
 .native, .native body { height: auto; min-height: 100%; }
-.native { background-color: var(--page-bg, var(--gray-100)); }
+/* Над страницей в верхней точке Safari 26 рисует фон html (статус-бар не
+   накрывает контент). На главной это цвет верхнего края фото — без «обрезки». */
+.native { background-color: var(--root-bg, var(--page-bg, var(--gray-100))); }
 .native body { display: block; overflow: visible; background: var(--page-bg, var(--gray-100)); transition: background-color 300ms ease; }
 .native .device { width: 100%; height: auto; min-height: 100lvh; border-radius: 0; box-shadow: none; overflow: visible; background: transparent; scale: none; }
 

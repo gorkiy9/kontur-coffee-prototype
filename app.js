@@ -157,6 +157,7 @@
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
+    if (name !== 'home') document.documentElement.style.removeProperty('--root-bg');
     // на главной статус-бар красит шапка (см. setThemeColor в onScroll)
     setThemeColor(name === 'home' ? homeThemeColor : PAGE_BG[name]);
   }
@@ -221,6 +222,7 @@
 
   /* ================================================================== HOME */
   const HOME_REST = 48; // стартовая прокрутка главной, px
+  let heroTopColor = '';
   function renderHome() {
     const featured = byId('latte');
     screens.home.innerHTML = `
@@ -260,6 +262,25 @@
     const tabs = $('#tabs');
     const heroControls = $('.hero__controls');
     const heroImg = $('.hero__img');
+    // средний цвет верхней строки фото (картинка с того же origin, canvas читается)
+    const sampleHeroTop = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 24; c.height = 1;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        // object-fit: cover обрезает картинку — берём первую видимую строку
+        const nw = heroImg.naturalWidth, nh = heroImg.naturalHeight;
+        const k = Math.max(heroImg.clientWidth / nw, heroImg.clientHeight / nh);
+        const sy = Math.max(0, (nh * k - heroImg.clientHeight) / 2 / k);
+        const sx = Math.max(0, (nw * k - heroImg.clientWidth) / 2 / k);
+        ctx.drawImage(heroImg, sx, sy, nw - sx * 2, 6, 0, 0, 24, 1);
+        const d = ctx.getImageData(0, 0, 24, 1).data; let r = 0, g = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        heroTopColor = `rgb(${Math.round(r / 24)}, ${Math.round(g / 24)}, ${Math.round(b / 24)})`;
+        onScroll();
+      } catch (e) { /* без цвета остаётся серый фон */ }
+    };
+    if (heroImg.complete && heroImg.naturalWidth) requestAnimationFrame(sampleHeroTop);
+    else heroImg.addEventListener('load', sampleHeroTop, { once: true });
     const onScroll = () => {
       const y = currentScroll('home');
       // подписи hero гаснут, подходя к шапке, чтобы не просвечивать под градиентом
@@ -281,6 +302,12 @@
       // и при iOS-bounce фото растягивается вверх, а после отпускания страница
       // возвращается на HOME_REST — статус-бар Safari не становится сплошным.
       const pull = Math.max(0, HOME_REST - y);
+      // пока видно фото — фон над страницей в цвет его верхнего края, ниже — серый
+      if (screens.home.classList.contains('is-current')) {
+        const rootBg = y < 300 && heroTopColor ? heroTopColor : '';
+        if (rootBg) document.documentElement.style.setProperty('--root-bg', rootBg);
+        else document.documentElement.style.removeProperty('--root-bg');
+      }
       scheduleRest();
       heroImg.style.transform = pull ? `scale(${((heroImg.offsetHeight + pull) / heroImg.offsetHeight).toFixed(4)})` : '';
     };
