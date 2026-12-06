@@ -134,34 +134,81 @@
   /* ------------------------------------------------------------------ Navigation */
   const screens = { home: $('#home'), product: $('#product'), cart: $('#cart') };
   const stack = ['home'];
+  const PAGE_BG = { home: '#f6f6f6', product: '#222222', cart: '#f6f6f6' }; // gray/100, background/dark
 
+  /* В мобильном режиме (.native) активный экран прокручивается документом —
+     так контент уходит под статус-бар и панель браузера с системным blur.
+     На время перехода экран становится фиксированным слоем, а его прокрутка
+     переносится во внутренний .scroll, чтобы картинка не прыгала. */
+  const isNative = () => document.documentElement.classList.contains('native');
+  function makeBackground(s) {
+    if (!s.classList.contains('is-current')) return;
+    const y = isNative() ? window.scrollY : null;
+    s.classList.remove('is-current');
+    const sc = s.querySelector(':scope > .scroll');
+    if (sc && y !== null) sc.scrollTop = y;
+  }
+  function makeCurrent(s, name) {
+    const sc = s.querySelector(':scope > .scroll');
+    const y = sc ? sc.scrollTop : 0;
+    s.classList.add('is-current');
+    if (isNative()) window.scrollTo(0, y);
+    setPageBg(name);
+  }
+  function setPageBg(name) {
+    document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
+    $('meta[name="theme-color"]').setAttribute('content', PAGE_BG[name]);
+  }
+  const currentScroll = (name) => {
+    const s = screens[name];
+    if (isNative() && s.classList.contains('is-current')) return window.scrollY;
+    const sc = s.querySelector(':scope > .scroll');
+    return sc ? sc.scrollTop : 0;
+  };
+  const setCurrentScroll = (name, y) => {
+    const s = screens[name];
+    if (isNative() && s.classList.contains('is-current')) { window.scrollTo(0, y); return; }
+    const sc = s.querySelector(':scope > .scroll');
+    if (sc) sc.scrollTop = y;
+  };
+
+  let navToken = 0;
   function push(name) {
+    const token = ++navToken;
     const from = screens[stack[stack.length - 1]];
     const to = screens[name];
+    makeBackground(from);
     to.hidden = false;
     to.classList.add('is-offscreen');
     to.style.zIndex = stack.length + 1;
     to.getBoundingClientRect();
+    setPageBg(name);
     requestAnimationFrame(() => {
       to.classList.remove('is-offscreen');
       from.classList.add('is-under');
     });
     stack.push(name);
+    setTimeout(() => { if (token === navToken) makeCurrent(to, name); }, 440);
   }
   function pop(toName) {
+    const token = ++navToken;
     const fromName = stack.pop();
     const from = screens[fromName];
+    makeBackground(from);
     while (toName && stack.length > 1 && stack[stack.length - 1] !== toName) {
       const mid = screens[stack.pop()];
       mid.hidden = true; mid.classList.remove('is-under');
     }
-    const to = screens[stack[stack.length - 1]];
+    const toN = stack[stack.length - 1];
+    const to = screens[toN];
     to.hidden = false;
     from.classList.add('is-offscreen');
     to.classList.remove('is-under');
-    const done = () => { from.hidden = true; from.classList.remove('is-offscreen'); from.removeEventListener('transitionend', done); };
-    from.addEventListener('transitionend', done);
-    setTimeout(done, 600);
+    setPageBg(toN);
+    setTimeout(() => {
+      from.hidden = true; from.classList.remove('is-offscreen');
+      if (token === navToken) makeCurrent(to, toN);
+    }, 440);
   }
 
   /* ================================================================== HOME */
@@ -199,11 +246,13 @@
     const header = $('#homeHeader');
     const tabs = $('#tabs');
     const onScroll = () => {
-      const stuck = tabs.offsetTop - scroll.scrollTop <= 88.5 && scroll.scrollTop > 0;
-      header.classList.toggle('is-solid', scroll.scrollTop > 330);
+      const y = currentScroll('home');
+      const stuck = tabs.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + 0.5 && y > 0;
+      header.classList.toggle('is-solid', y > 330);
       tabs.classList.toggle('is-stuck', stuck);
     };
     scroll.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });
   }
 
   function renderGrid() {
@@ -246,9 +295,9 @@
       if (t.dataset.tab === state.tab) return;
       state.tab = t.dataset.tab;
       document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === state.tab));
-      const scroll = $('#homeScroll');
       const tabs = $('#tabs');
-      if (scroll.scrollTop > tabs.offsetTop - 88) scroll.scrollTop = tabs.offsetTop - 88;
+      const stickAt = $('.hero').offsetHeight - $('#homeHeader').offsetHeight;
+      if (currentScroll('home') > stickAt) setCurrentScroll('home', stickAt);
       renderGrid();
     } else if (t.dataset.open) {
       const p = byId(t.dataset.open);
@@ -540,12 +589,11 @@
   }
 
   function refreshCart() {
-    const sc = $('#cartScroll');
-    const top = sc ? sc.scrollTop : 0;
+    const top = currentScroll('cart');
     const up = screens.cart.querySelector('.upsell');
     const left = up ? up.scrollLeft : 0;
     renderCart();
-    $('#cartScroll').scrollTop = top;
+    setCurrentScroll('cart', top);
     screens.cart.querySelector('.upsell').scrollLeft = left;
     renderDock();
   }
@@ -647,14 +695,24 @@
   /* ------------------------------------------------------------------ Boot */
   // На десктопе рамка телефона 375×812 масштабируется под высоту окна
   const device = $('#app');
+  const mobileMQ = matchMedia('(max-width: 500px), (max-height: 760px) and (pointer: coarse)');
   const fit = () => {
-    device.style.scale = '';
-    const fullscreen = getComputedStyle(device).borderTopLeftRadius === '0px';
-    if (fullscreen) return;
-    const s = Math.min(1, (innerHeight - 48) / 812, (innerWidth - 48) / 375);
-    device.style.scale = String(s);
+    const native = mobileMQ.matches;
+    if (native !== isNative()) {
+      const name = stack[stack.length - 1];
+      const cur = screens[name];
+      const y = currentScroll(name);
+      cur.classList.remove('is-current');
+      document.documentElement.classList.toggle('native', native);
+      cur.classList.add('is-current');
+      setCurrentScroll(name, y);
+    }
+    if (native) { device.style.scale = ''; return; }
+    device.style.scale = String(Math.min(1, (innerHeight - 48) / 812, (innerWidth - 48) / 375));
   };
+  screens.home.classList.add('is-current');
+  renderHome();
+  setPageBg('home');
   addEventListener('resize', fit);
   fit();
-  renderHome();
 })();

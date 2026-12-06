@@ -488,6 +488,55 @@ svg.ic { display: block; flex-shrink: 0; }
 .pay-row__content { display: flex; align-items: center; gap: 8px; }
 .pay-row .check { width: 24px; height: 24px; color: var(--icon-accent-primary); }
 
+/* ==========================================================================
+   NATIVE — мобильный полноэкранный режим.
+   Активный экран прокручивается самим документом, поэтому контент уходит
+   под статус-бар и панель браузера, а браузер сам размывает его (системный blur).
+   Плавающие элементы фиксируются к вьюпорту с учётом safe-area.
+   ========================================================================== */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+.native, .native body { height: auto; min-height: 100%; }
+.native body { display: block; overflow: visible; background: var(--page-bg, var(--gray-100)); transition: background-color 300ms ease; }
+.native .device { width: 100%; height: auto; min-height: 100lvh; border-radius: 0; box-shadow: none; overflow: visible; background: transparent; scale: none; }
+
+.native .screen { position: fixed; inset: 0; height: 100lvh; }
+.native .screen.is-current {
+  position: relative; inset: auto; height: auto; min-height: 100lvh;
+  overflow: visible; transform: none; will-change: auto; transition: none;
+}
+.native .screen.is-current > .scroll { position: static; overflow: visible; }
+.native .screen:not(.is-current) > .scroll { overflow: hidden; }
+
+/* Плавающие элементы активного экрана — к вьюпорту */
+.native .is-current .home-header,
+.native .is-current .dock,
+.native .is-current .c-header,
+.native .is-current .checkout,
+.native .is-current .p-header,
+.native .is-current .choices,
+.native .is-current .options,
+.native .is-current .p-mode,
+.native .is-current .p-add,
+.native .overlay,
+.native .sheet { position: fixed; }
+.native .is-current .p-hero { position: fixed; inset: 0; height: 100lvh; }
+
+/* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
+   фон и фото — под ними */
+.home-header, .c-header, .p-header { padding-top: calc(24px + var(--sat)); }
+.hero { height: calc(506px + var(--sat)); }
+.tabs { top: calc(88px + var(--sat)); }
+.grid { padding-bottom: calc(120px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 136px - var(--sat)); }
+.native .grid { --screen-h: 100lvh; }
+.dock, .p-mode, .p-add { bottom: calc(24px + var(--sab)); }
+.options { bottom: calc(112px + var(--sab)); }
+.choices { bottom: calc(240px + var(--sab)); }
+.c-body { padding-top: calc(142px + var(--sat)); padding-bottom: calc(196px + var(--sab)); }
+.checkout, .sheet { padding-bottom: calc(24px + var(--sab)); }
+
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   .screen, .sheet, .order-item, .p-hero img, .p-controls { transition-property: opacity; }
