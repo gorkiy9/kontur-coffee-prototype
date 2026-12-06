@@ -281,13 +281,15 @@ svg.ic { display: block; flex-shrink: 0; }
 .p-hero img {
   /* как в макете: фото на весь экран, сверху (под статус-баром) и снизу
      (под адресной строкой) растворяется в тёмный фон страницы */
-  position: absolute; left: 0; right: 0; top: -108px; height: calc(100% + 108px); width: 100%;
+  position: absolute; left: 0; right: 0; top: -108px; height: calc(100% + 108px); width: auto;
   object-fit: cover;
   -webkit-mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
-  transition: transform 450ms var(--ease-drawer);
+  transition: top 450ms var(--ease-drawer), left 450ms var(--ease-drawer), right 450ms var(--ease-drawer), height 450ms var(--ease-drawer);
 }
-.is-picking .p-hero img { transform: translateY(-157px); }
+/* выбор дополнения (73:3753): фото не сдвигается, а увеличивается — низ остаётся у края экрана,
+   верх уходит выше, чтобы под статус-баром всегда было фото */
+.is-picking .p-hero img { top: -250px; left: -29px; right: -29px; height: calc(100% + 250px); }
 
 .p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 8px; }
 .p-controls {
@@ -535,14 +537,13 @@ svg.ic { display: block; flex-shrink: 0; }
 /* Фото и под статус-баром: на телефоне верхнего затухания нет, иначе под
    статус-баром оставалась тёмная полоса. Низ затухает под адресной строкой,
    как в макете. */
-/* Safari перестаёт считать фото слоем под статус-баром, если оно сдвинуто transform,
-   и заливает бар фоном страницы, поэтому на телефоне двигаем через top */
-.native .screen--product .p-hero img { transition: top 450ms var(--ease-drawer); }
-.native .screen--product.is-picking .p-hero img,
-.native .screen--product .is-picking .p-hero img { transform: none; top: -265px; }
 .native .screen--product .p-hero img {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
+}
+.native .screen--product.is-picking .p-hero img {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(250px + (100% - 250px) * 0.6827), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(250px + (100% - 250px) * 0.6827), transparent 100%);
 }
 .native .screen--product .p-mode,
 .native .screen--product .p-add { bottom: calc(16px + var(--sab)); }
