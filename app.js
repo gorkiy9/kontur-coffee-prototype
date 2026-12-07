@@ -70,6 +70,8 @@
     ['cow', 'Коровье', 0], ['lactose', 'Безлактозное', 85], ['hazel', 'Фундучное', 85],
     ['coco', 'Кокосовое', 85], ['oat', 'Овсяное', 85], ['banana', 'Банановое', 85],
   ];
+  const SUGARS = [['white', 'Белый'], ['cane', 'Тростниковый'], ['sweetener', 'Сахарозаменитель']];
+  const CAFS = [['caf', 'С кофеином'], ['decaf', 'Декаф']];
   const EXTRA_SHOT = 80;
   const EXTRA_VOLUME = 40;
 
@@ -117,15 +119,19 @@
     return s;
   };
   const cartTotal = () => state.cart.reduce((s, it) => s + unitPrice(it) * it.qty, 0);
-  const cartKey = (it) => [it.id, it.vol, it.shots, it.milk, it.sugar, it.takeaway].join('|');
+  const cartKey = (it) => [it.id, it.vol, it.shots, it.decaf, it.milk, it.sugar, it.sugarType, it.takeaway].join('|');
 
   const modsText = (it) => {
     const p = byId(it.id);
     if (p.food) return '';
     const parts = [];
     if (p.milk && it.milk !== 'cow') parts.push(`молоко ${MILKS.find((m) => m[0] === it.milk)[1].toLowerCase()}`);
+    if (p.coffee && it.decaf) parts.push('декаф');
     if (p.coffee && it.shots > 1) parts.push(`эспрессо x${it.shots}`);
-    if (it.sugar) parts.push(it.sugar > 1 ? `сахар x${it.sugar}` : 'сахар');
+    if (it.sugar) {
+      const name = it.sugarType === 'cane' ? 'тростниковый сахар' : it.sugarType === 'sweetener' ? 'сахарозаменитель' : 'сахар';
+      parts.push(it.sugar > 1 ? `${name} x${it.sugar}` : name);
+    }
     return parts.length ? `+ ${parts.join(', ')}` : '';
   };
 
@@ -137,7 +143,7 @@
   }
   const defaultItem = (p) => (p.food
     ? { id: p.id, takeaway: true }
-    : { id: p.id, vol: p.vol, shots: 1, milk: 'cow', sugar: 0, takeaway: true });
+    : { id: p.id, vol: p.vol, shots: 1, decaf: false, milk: 'cow', sugar: 0, sugarType: 'white', takeaway: true });
 
   /* ------------------------------------------------------------------ Navigation */
   const screens = { home: $('#home'), product: $('#product'), cart: $('#cart') };
@@ -204,8 +210,78 @@
   }
 
   let navToken = 0;
+  const overPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--over')) || 0;
+  function setBgAbs(s, top) { s.classList.add('is-bg-abs'); s.style.setProperty('--bg-top', top + 'px'); }
+  function clearBgAbs(s) { s.classList.remove('is-bg-abs'); s.style.removeProperty('--bg-top'); }
+
+  // главная → деталка на телефоне
+  /* Safari 26 перекрашивает статус-бар только после прокрутки или смены
+     раскладки у верхнего края, и изменение короче ~150 мс не замечает.
+     Сдвигаем страницу и фото деталки на 1px на 150 мс — он берёт цвет заново. */
+  function resampleBars(screen) {
+    const over = overPx();
+    const img = screen.querySelector('.p-hero img');
+    window.scrollTo(0, over - 1);
+    if (img) img.style.marginTop = '1px';
+    setTimeout(() => {
+      window.scrollTo(0, over);
+      if (img) img.style.marginTop = '';
+    }, 150);
+  }
+  function pushProductNative(token, from, to) {
+    makeBackground(from);                // прокрутка главной уходит во внутренний .scroll
+    to.hidden = false;
+    to.style.zIndex = stack.length + 1;
+    to.classList.add('is-offscreen', 'is-sliding', 'is-current');
+    setPageBg('product');                // запас --over над страницей
+    const over = overPx();
+    setBgAbs(from, over);
+    window.scrollTo(0, over);
+    to.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      to.classList.remove('is-offscreen');
+      from.classList.add('is-under');
+      resampleBars(to);   // сразу снять белую заливку главной
+    });
+    stack.push('product');
+    setTimeout(() => {
+      if (token !== navToken) return;
+      to.classList.remove('is-sliding');
+      stack.slice(0, -1).forEach((n) => { clearBgAbs(screens[n]); park(screens[n]); });
+      resampleBars(to);   // и после въезда — иначе полоса держится до первого изменения
+    }, 440);
+  }
+  // деталка → главная на телефоне
+  function popProductNative(token, from, toN) {
+    const to = screens[toN];
+    unpark(to);
+    setBgAbs(to, window.scrollY);
+    from.classList.add('is-sliding');
+    from.getBoundingClientRect();
+    from.classList.add('is-offscreen');
+    to.classList.remove('is-under');
+    // цвет панелей — сразу, а запас --over убираем только после анимации
+    document.documentElement.style.setProperty('--page-bg', PAGE_BG[toN]);
+    setThemeColor(toN === 'home' ? '#ffffff' : PAGE_BG[toN]);
+    setTimeout(() => {
+      from.hidden = true;
+      from.classList.remove('is-offscreen', 'is-sliding', 'is-current');
+      clearBgAbs(to);
+      if (token === navToken) makeCurrent(to, toN);
+    }, 440);
+  }
+
   function push(name) {
     const token = ++navToken;
+    if (isNative() && name === 'product' && stack[stack.length - 1] === 'home') {
+      // фото сначала декодируем, иначе экран въезжает пустым и фото проявляется потом
+      const img = screens.product.querySelector('.p-hero img');
+      const ready = img && img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+      Promise.race([ready, new Promise((r) => setTimeout(r, 250))]).then(() => {
+        if (token === navToken) pushProductNative(token, screens.home, screens.product);
+      });
+      return;
+    }
     const from = screens[stack[stack.length - 1]];
     const to = screens[name];
     makeBackground(from);
@@ -233,6 +309,10 @@
     const token = ++navToken;
     const fromName = stack.pop();
     const from = screens[fromName];
+    if (isNative() && fromName === 'product' && stack.length === 1 && screens.product.classList.contains('is-current')) {
+      popProductNative(token, from, stack[0]);
+      return;
+    }
     makeBackground(from);
     while (toName && stack.length > 1 && stack[stack.length - 1] !== toName) {
       const mid = screens[stack.pop()];
@@ -360,15 +440,16 @@
     }
     status.setAttribute('aria-label', `Загрузка кофейни: ${st.label}, ${orders}`);
     const label = status.querySelector('.status');
-    label.dataset.s = state.status; label.textContent = st.label;
-    status.querySelector('.dock__orders').textContent = orders;
+    label.dataset.s = state.status;
+    roll(label, st.label);
+    roll(status.querySelector('.dock__orders'), orders);
 
     let cart = dock.querySelector('.dock__cart');
     let items = dock.querySelector('.dock__items');
     if (has && !cart) {
       dock.insertAdjacentHTML('beforeend', `
         <button class="dock__cart pressable" data-go-cart aria-label="Открыть заказ">
-          <span class="dock__timer t-btn-r-s"></span><span class="dock__total t-btn-r-l"></span>
+          <span class="dock__timer t-btn-r-s">${icon('clock', 16)}<span class="dock__wait"></span></span><span class="dock__total t-btn-r-l"></span>
         </button>
         <button class="dock__items" data-go-cart aria-label="Открыть заказ" tabindex="-1"></button>`);
       cart = dock.querySelector('.dock__cart');
@@ -379,8 +460,8 @@
     dock.classList.toggle('has-cart', has);
 
     if (cart) {
-      cart.querySelector('.dock__timer').innerHTML = `${icon('clock', 16)}${st.wait} мин`;
-      cart.querySelector('.dock__total').textContent = `${cartTotal()}₽`;
+      roll(cart.querySelector('.dock__wait'), `${st.wait} мин`);
+      roll(cart.querySelector('.dock__total'), `${cartTotal()}₽`);
       const want = [...new Set(state.cart.map((x) => x.id))].slice(-3).reverse();
       const have = new Map([...items.children].map((el) => [el.dataset.id, el]));
       have.forEach((el, id) => { if (!want.includes(id)) el.remove(); });
@@ -451,7 +532,7 @@
 
   function optionDefs(p) {
     const defs = [{ key: 'vol', title: 'Объем' }];
-    if (p.coffee) defs.push({ key: 'shots', title: 'Эспрессо', sub: 'с кофеином' });
+    if (p.coffee) defs.push({ key: 'shots', title: 'Эспрессо' });
     if (p.milk) defs.push({ key: 'milk', title: 'Молоко' });
     defs.push({ key: 'sugar', title: 'Cахар' });
     return defs;
@@ -460,26 +541,27 @@
   function optionInner(def) {
     if (def.key === 'vol') {
       return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span></div>
-        <div class="opt__pick"><span class="val t-btn-m-m">${draft.vol} мл</span></div>`;
+        <div class="opt__pick"><span class="val t-btn-m-m" data-roll="vol">${draft.vol} мл</span></div>`;
     }
     if (def.key === 'shots') {
-      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12">${def.sub}</span></div>
+      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12" data-roll="shots-sub">${draft.decaf ? 'декаф' : 'с кофеином'}</span></div>
         <div class="opt__pick">
           <span class="opt__step" data-step="shots:-1" role="button" aria-label="Меньше эспрессо">${icon('minus')}</span>
-          <span class="val t-btn-m-m">${draft.shots}</span>
+          <span class="val t-btn-m-m" data-roll="shots">${draft.shots}</span>
           <span class="opt__step" data-step="shots:1" role="button" aria-label="Больше эспрессо">${icon('plus')}</span>
         </div>`;
     }
     if (def.key === 'milk') {
       const m = MILKS.find((x) => x[0] === draft.milk);
-      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12">${m[1].toLowerCase()}</span></div>
-        <div class="opt__pick"><span class="val t-btn-m-m">${m[2]}₽</span></div>`;
+      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12" data-roll="milk-sub">${m[1].toLowerCase()}</span></div>
+        <div class="opt__pick"><span class="val t-btn-m-m" data-roll="milk">${m[2]}₽</span></div>`;
     }
     // sugar
-    return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span></div>
+    const sugarName = SUGARS.find((x) => x[0] === draft.sugarType)[1].toLowerCase();
+    return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12" data-roll="sugar-sub">${sugarName}</span></div>
       <div class="opt__pick">${draft.sugar
         ? `<span class="opt__step" data-step="sugar:-1" role="button" aria-label="Меньше сахара">${icon('minus')}</span>
-           <span class="val t-btn-m-m">${draft.sugar}</span>
+           <span class="val t-btn-m-m" data-roll="sugar">${draft.sugar}</span>
            <span class="opt__step" data-step="sugar:1" role="button" aria-label="Больше сахара">${icon('plus')}</span>`
         : `<span class="opt__step" data-step="sugar:1" role="button" aria-label="Добавить сахар">${icon('plus')}</span>`}</div>`;
   }
@@ -504,9 +586,10 @@
       </header>
       <div class="choices" id="choices"></div>
       <div class="options" id="options">
-        ${optionDefs(p).map((d) => `<div class="opt glass ${d.key === 'vol' || d.key === 'milk' ? 'pressable' : ''}" data-opt="${d.key}" ${d.key === 'vol' || d.key === 'milk' ? 'role="button" tabindex="0"' : ''}>${optionInner(d)}</div>`).join('')}
+        ${optionDefs(p).map((d) => `<div class="opt glass pressable" data-opt="${d.key}" role="button" tabindex="0">${optionInner(d)}</div>`).join('')}
       </div>
       <div class="p-mode glass">
+        <span class="p-mode__thumb" aria-hidden="true"></span>
         <button class="t-btn-m-s" data-mode="1" aria-pressed="${draft.takeaway}">С собой</button>
         <button class="t-btn-m-s" data-mode="0" aria-pressed="${!draft.takeaway}">На месте</button>
       </div>
@@ -514,17 +597,146 @@
         <button class="pressable t-btn-m-l" data-add>${icon('plus')}<span id="pPrice">${rub(unitPrice(draft))}</span></button>
       </div>`;
     screens.product.classList.remove('is-picking');
+    // подложка встаёт на место без анимации, как только у переключателя есть размер
+    roll($('#pPrice'), rub(unitPrice(draft)), null);
+    modeRO.disconnect();
+    modeRO.observe(screens.product.querySelector('.p-mode'));
   }
+
+  // Переключатель «с собой / на месте»: подложка под выбранной кнопкой
+  function syncModeThumb(animate) {
+    const box = screens.product.querySelector('.p-mode');
+    const thumb = box && box.querySelector('.p-mode__thumb');
+    const btn = box && box.querySelector('[aria-pressed="true"]');
+    if (!thumb || !btn || !btn.offsetWidth) return;
+    if (!animate) thumb.style.transition = 'none';
+    thumb.style.width = btn.offsetWidth + 'px';
+    thumb.style.transform = `translateX(${btn.offsetLeft}px)`;
+    if (!animate) { thumb.offsetWidth; thumb.style.transition = ''; }
+  }
+  const modeRO = new ResizeObserver(() => syncModeThumb(false));
+
+  /* Барабан: цифры и подписи меняются прокруткой, как цена в деталке.
+     Если изменились только числа, они крутятся по разрядам: у каждой цифры
+     колонка 0–9, сдвиг на d×10% показывает цифру d; разряды выровнены по
+     правому краю, поэтому при смене разрядности новые колонки стартуют с нуля.
+     Если поменялся текст, старая подпись уезжает вверх, новая въезжает снизу.
+     Элемент помнит показанный текст в data-text. */
+  const NUM = /\d(?:[\d,.  ]|\s(?=\d))*/g;
+  const ROLL_MS = 520;
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const COL = `<span class="roll" aria-hidden="true"><span class="roll__col">${'0123456789'.split('').map((d) => `<span>${d}</span>`).join('')}</span></span>`;
+  const shapeOf = (s) => s.replace(/\d/g, '0');
+  const skelOf = (s) => s.replace(NUM, '#');
+
+  // барабан — flex, text-align на него не действует: переносим выравнивание
+  function alignLike(el) {
+    if (el.classList.contains('is-rolling')) return;
+    const ta = getComputedStyle(el).textAlign;
+    el.style.justifyContent = ta === 'center' ? 'center' : (ta === 'right' || ta === 'end') ? 'flex-end' : '';
+  }
+
+  function setCols(el, digits) {
+    const cols = [...el.querySelectorAll('.roll__col')];
+    cols.forEach((c, i) => {
+      c.style.transitionDelay = `${Math.min(cols.length - 1 - i, 3) * 30}ms`; // старшие разряды чуть позже
+      c.style.transform = `translateY(${-digits[i] * 10}%)`;
+    });
+  }
+
+  function roll(el, text, from = el && el.dataset.text, animate = true) {
+    if (!el) return;
+    text = String(text);
+    el.dataset.text = text;
+    const gen = (el._rollGen || 0) + 1;
+    el._rollGen = gen;
+    const digits = text.replace(/\D/g, '').split('').map(Number);
+
+    // колонки уже стоят под этот формат — просто доводим (прерываемо, без рывка)
+    if (el.classList.contains('is-rolling') && el.dataset.shape === shapeOf(text)) {
+      el.querySelector('.sr-only').textContent = text;
+      setCols(el, digits);
+      return;
+    }
+    if (!animate || from == null || from === text || reduced()) {
+      el.classList.remove('is-rolling', 'is-swapping');
+      el.textContent = text;
+      return;
+    }
+
+    if (skelOf(from) === skelOf(text)) {
+      const fromNums = from.match(NUM) || [];
+      const plain = (s) => (s ? `<span aria-hidden="true">${esc(s)}</span>` : '');
+      const start = [];
+      let html = '', last = 0, k = 0;
+      text.replace(NUM, (num, idx) => {
+        html += plain(text.slice(last, idx));
+        const fd = (fromNums[k++] || '').replace(/\D/g, '');
+        const off = num.replace(/\D/g, '').length - fd.length;
+        let di = 0;
+        for (const ch of num) {
+          if (/\d/.test(ch)) { html += COL; start.push(+(fd[di - off] || 0)); di++; } else html += plain(ch);
+        }
+        last = idx + num.length;
+        return num;
+      });
+      html += plain(text.slice(last));
+      el.classList.remove('is-swapping');
+      alignLike(el);
+      el.classList.add('is-rolling');
+      el.dataset.shape = shapeOf(text);
+      el.innerHTML = `<span class="sr-only">${esc(text)}</span>${html}`;
+      const cols = [...el.querySelectorAll('.roll__col')];
+      cols.forEach((c, i) => { c.style.transition = 'none'; c.style.transform = `translateY(${-start[i] * 10}%)`; });
+      el.offsetWidth;
+      cols.forEach((c) => { c.style.transition = ''; });
+      setCols(el, digits);
+      return;
+    }
+
+    // текст сменился целиком: подписи меняются местами по вертикали,
+    // ширина доезжает от старой к новой, чтобы соседи не прыгали
+    const w0 = el.getBoundingClientRect().width;
+    el.classList.remove('is-rolling');
+    el.classList.add('is-swapping');
+    el.innerHTML = `<span class="swap-out" aria-hidden="true">${esc(from)}</span><span class="swap-in">${esc(text)}</span>`;
+    const out = el.firstChild, inn = el.lastChild;
+    const opts = { duration: ROLL_MS, easing: EASE_DRAWER };
+    out.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { ...opts, fill: 'forwards' });
+    inn.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }], opts);
+    const w1 = inn.getBoundingClientRect().width;
+    if (Math.abs(w1 - w0) > 0.5 && getComputedStyle(el).flexGrow === '0') {
+      el.animate([{ width: `${w0}px` }, { width: `${w1}px` }], opts);
+    }
+    setTimeout(() => {
+      if (el._rollGen !== gen) return;
+      el.classList.remove('is-swapping');
+      el.textContent = text;
+    }, ROLL_MS);
+  }
+
+  // Для блоков, которые перерисовываются целиком: запоминаем подписи [data-roll]
+  // до перерисовки и прокручиваем к новым после
+  const snapRolls = (root) => {
+    const m = new Map();
+    root.querySelectorAll('[data-roll]').forEach((el) => m.set(el.dataset.roll, el.dataset.text ?? el.textContent));
+    return m;
+  };
+  const playRolls = (root, m) => root.querySelectorAll('[data-roll]').forEach((el) => roll(el, el.textContent, m.get(el.dataset.roll)));
 
   function updateProduct() {
     const p = byId(draft.id);
+    const opts = $('#options');
+    const before = snapRolls(opts);
     optionDefs(p).forEach((d) => {
       const el = screens.product.querySelector(`[data-opt="${d.key}"]`);
       el.innerHTML = optionInner(d);
       el.classList.toggle('is-active', picking === d.key);
     });
-    $('#pPrice').textContent = rub(unitPrice(draft));
+    playRolls(opts, before);
+    roll($('#pPrice'), rub(unitPrice(draft)));
     screens.product.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === '1' ? draft.takeaway : !draft.takeaway)));
+    syncModeThumb(true);
   }
 
   function renderChoices() {
@@ -535,9 +747,25 @@
       items = [p.vol, p.vol + 100].map((v) => ({ val: v, head: `<span class="t-body-r-12">${v} мл</span>`, sel: draft.vol === v }));
     } else if (picking === 'milk') {
       items = MILKS.map(([k, l, pr]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span><span class="t-body-r-12">${pr ? `+ ${pr} ₽` : '0 ₽'}</span>`, sel: draft.milk === k }));
+    } else if (picking === 'sugar') {
+      items = SUGARS.map(([k, l]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>`, sel: draft.sugarType === k }));
+    } else if (picking === 'shots') {
+      items = CAFS.map(([k, l]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>`, sel: draft.decaf === (k === 'decaf') }));
     }
+    // то же подменю уже открыто — меняем только выбор, без повторного появления
+    if (box.dataset.for === picking && box.children.length === items.length) {
+      items.forEach((it, i) => {
+        const b = box.children[i];
+        b.classList.toggle('is-selected', it.sel);
+        b.classList.toggle('glass', !it.sel);
+        b.setAttribute('aria-pressed', String(it.sel));
+        b.querySelector('.choice__pick').innerHTML = icon(it.sel ? 'checkmark' : 'plus', 20);
+      });
+      return;
+    }
+    box.dataset.for = picking;
     box.innerHTML = items.map((it, i) => `
-      <button class="choice ${it.sel ? 'is-selected' : 'glass'}" data-choice="${it.val}" style="animation-delay:${i * 30}ms" aria-pressed="${it.sel}">
+      <button class="choice ${it.sel ? 'is-selected' : 'glass'}" data-choice="${it.val}" style="animation-delay:${i * 40}ms" aria-pressed="${it.sel}">
         <span class="choice__head">${it.head}</span>
         <span class="choice__pick">${icon(it.sel ? 'checkmark' : 'plus', 20)}</span>
       </button>`).join('');
@@ -545,21 +773,122 @@
 
   function setPicking(key) {
     const box = $('#choices');
+    const row = $('#options');
+    const was = picking;
     picking = key;
-    screens.product.classList.toggle('is-picking', !!key);
+    if (key && !was) {
+      // в режиме выбора ряд не прокручивается сам: текущую прокрутку переводим
+      // в transform без анимации, чтобы ряд не дёрнулся
+      const sl = row.scrollLeft;
+      row.style.transition = 'none';
+      row.style.transform = `translateX(${-sl}px)`;
+      screens.product.classList.add('is-picking');
+      row.offsetWidth;
+      row.style.transition = '';
+    } else if (!key && was) {
+      // обратно: сдвиг, сколько возможно, переводим в прокрутку и доезжаем остаток
+      const cur = currentDx(row);
+      screens.product.classList.remove('is-picking');
+      const max = row.scrollWidth - row.clientWidth;
+      const sl = Math.max(0, Math.min(max, -cur));
+      row.style.transition = 'none';
+      row.scrollLeft = sl;
+      row.style.transform = `translateX(${cur + sl}px)`;
+      row.offsetWidth;
+      row.style.transition = '';
+    }
     if (key) {
       box.classList.remove('is-closing');
       box.classList.add('is-open');
       renderChoices();
-      const el = screens.product.querySelector(`[data-opt="${key}"]`);
-      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     } else {
       box.classList.remove('is-open');
       box.classList.add('is-closing');
-      setTimeout(() => { if (!picking) { box.innerHTML = ''; box.classList.remove('is-closing'); } }, 160);
+      setTimeout(() => { if (!picking) { box.innerHTML = ''; box.dataset.for = ''; box.classList.remove('is-closing'); } }, 200);
     }
     updateProduct();
+    centerOption(key);
   }
+
+  function currentDx(row) {
+    const t = getComputedStyle(row).transform;
+    return t && t !== 'none' ? new DOMMatrix(t).m41 : 0;
+  }
+
+  // сдвиг ряда, при котором карточка стоит по центру экрана (ряд без прокрутки)
+  function centeredDx(el) {
+    const row = $('#options');
+    const box = screens.product.getBoundingClientRect();
+    const rowLeft = (row.offsetParent ? row.offsetParent.getBoundingClientRect().left : 0) + row.offsetLeft;
+    return (box.left + box.width / 2) - (rowLeft + el.offsetLeft + el.offsetWidth / 2);
+  }
+
+  // Активный компонент встаёт по центру над подменю: карусель сдвигается
+  // transform'ом (прокруткой крайние карточки до центра не доехать)
+  function centerOption(key) {
+    const row = $('#options');
+    if (!key) { row.style.transform = ''; return; }
+    row.style.transform = `translateX(${centeredDx(screens.product.querySelector(`[data-opt="${key}"]`))}px)`;
+  }
+
+  /* Свайп по ряду в режиме выбора переключает компонент: ряд идёт за пальцем
+     1:1, за крайними карточками — с сопротивлением; после отпускания встаёт
+     ближайшая к центру карточка с учётом скорости броска */
+  let swipe = null;
+  let swallowClick = false;
+  screens.product.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('#options');
+    if (!row || !picking || swipe) return;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, base: currentDx(row), dragging: false, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
+  });
+  screens.product.addEventListener('pointermove', (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const row = $('#options');
+    const dx = e.clientX - swipe.x;
+    if (!swipe.dragging) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - swipe.y)) return;
+      swipe.dragging = true;
+      row.style.transition = 'none';
+      try { row.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    const dt = e.timeStamp - swipe.lastT;
+    if (dt > 0) swipe.v = (e.clientX - swipe.lastX) / dt;
+    swipe.lastX = e.clientX; swipe.lastT = e.timeStamp;
+    const opts = [...row.querySelectorAll('[data-opt]')];
+    const hi = centeredDx(opts[0]), lo = centeredDx(opts[opts.length - 1]);
+    let pos = swipe.base + dx;
+    if (pos > hi) pos = hi + (pos - hi) / 3;
+    if (pos < lo) pos = lo + (pos - lo) / 3;
+    row.style.transform = `translateX(${pos}px)`;
+  });
+  const endSwipe = (e) => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const s = swipe; swipe = null;
+    if (!s.dragging) return;
+    const row = $('#options');
+    row.style.transition = '';
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 0);
+    // куда ряд доехал бы по инерции — к той карточке и встаём
+    // но не дальше, чем палец реально протащил (минимум — на одну карточку)
+    const opts = [...row.querySelectorAll('[data-opt]')];
+    const cur = opts.findIndex((el) => el.dataset.opt === picking);
+    const target = currentDx(row) + s.v * 160;
+    let best = cur, bestD = Infinity;
+    opts.forEach((el, i) => {
+      const d = Math.abs(centeredDx(el) - target);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    const step = opts[0].offsetWidth + 8;
+    const reach = Math.max(1, Math.round(Math.abs(s.lastX - s.x) / step));
+    best = Math.max(cur - reach, Math.min(cur + reach, best));
+    if (best === cur) centerOption(picking); else setPicking(opts[best].dataset.opt);
+  };
+  screens.product.addEventListener('pointerup', endSwipe);
+  screens.product.addEventListener('pointercancel', endSwipe);
+  screens.product.addEventListener('click', (e) => {
+    if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; }
+  }, true);
 
   screens.product.addEventListener('click', (e) => {
     const t = e.target.closest('[data-step],[data-opt],[data-choice],[data-back],[data-mode],[data-add],[data-close-picker]');
@@ -568,16 +897,17 @@
       const [k, d] = t.dataset.step.split(':');
       const min = k === 'shots' ? 1 : 0;
       draft[k] = Math.max(min, Math.min(4, draft[k] + Number(d)));
-      if (picking) setPicking(null); else updateProduct();
+      updateProduct();
     } else if (t.dataset.choice) {
-      if (picking === 'vol') draft.vol = Number(t.dataset.choice);
-      else draft.milk = t.dataset.choice;
+      const v = t.dataset.choice;
+      if (picking === 'vol') draft.vol = Number(v);
+      else if (picking === 'milk') draft.milk = v;
+      else if (picking === 'sugar') { draft.sugarType = v; if (!draft.sugar) draft.sugar = 1; }
+      else if (picking === 'shots') draft.decaf = v === 'decaf';
       renderChoices();
       updateProduct();
-      setTimeout(() => setPicking(null), 220);
     } else if (t.dataset.opt) {
       const k = t.dataset.opt;
-      if (k !== 'vol' && k !== 'milk') { if (picking) setPicking(null); return; }
       setPicking(picking === k ? null : k);
     } else if ('back' in t.dataset) {
       pop();
@@ -620,11 +950,11 @@
     const sum = nutritionSum(items);
     return `
       <div class="c-nutrition nutrition">
-        <div><span class="t-body-m-12">${Math.round(sum.caf)} мг</span><span class="t-body-r-12">кофеин</span></div>
-        <div><span class="t-body-m-12">${Math.round(sum.kcal)} ккал</span><span class="t-body-r-12">энергия</span></div>
-        <div><span class="t-body-m-12">${fmtNum(sum.p)} г</span><span class="t-body-r-12">белки</span></div>
-        <div><span class="t-body-m-12">${fmtNum(sum.f)} г</span><span class="t-body-r-12">жиры</span></div>
-        <div><span class="t-body-m-12">${fmtNum(sum.c)} г</span><span class="t-body-r-12">углеводы</span></div>
+        <div><span class="t-body-m-12" data-roll="caf">${Math.round(sum.caf)} мг</span><span class="t-body-r-12">кофеин</span></div>
+        <div><span class="t-body-m-12" data-roll="kcal">${Math.round(sum.kcal)} ккал</span><span class="t-body-r-12">энергия</span></div>
+        <div><span class="t-body-m-12" data-roll="p">${fmtNum(sum.p)} г</span><span class="t-body-r-12">белки</span></div>
+        <div><span class="t-body-m-12" data-roll="f">${fmtNum(sum.f)} г</span><span class="t-body-r-12">жиры</span></div>
+        <div><span class="t-body-m-12" data-roll="c">${fmtNum(sum.c)} г</span><span class="t-body-r-12">углеводы</span></div>
       </div>`;
   };
 
@@ -637,7 +967,8 @@
     return `
       <div class="order-row ${open ? 'is-open' : ''} ${isNew ? 'is-new' : ''}" ${readonly ? '' : `data-row="${it.key}"`}>
         ${readonly ? '' : `
-        <div class="action-bar" aria-hidden="${!open}">
+        <div class="action-bar" aria-hidden="${!open}" data-takeaway="${it.takeaway ? 1 : 0}">
+          <span class="action-bar__thumb" aria-hidden="true"></span>
           <button data-set-mode="1" aria-pressed="${it.takeaway}">С собой</button>
           <button data-set-mode="0" aria-pressed="${!it.takeaway}">На месте</button>
         </div>`}
@@ -650,14 +981,14 @@
                   <span class="t-body-r-14">${p.food ? '1 шт' : `${it.vol} мл`}</span>
                   ${readonly
                     ? `<span class="mode-toggle t-body-r-14">${mode}</span>`
-                    : `<button class="mode-toggle t-body-r-14" data-toggle-row aria-expanded="${open}"><span>${mode}</span>${icon(open ? 'xmark' : 'chevron-right', 16)}</button>`}
+                    : `<button class="mode-toggle t-body-r-14" data-toggle-row aria-expanded="${open}"><span data-roll="mode:${it.key}">${mode}</span>${icon(open ? 'xmark' : 'chevron-right', 16)}</button>`}
                 </div>
                 <p class="t-body-r-16">${p.name}</p>
               </div>
               ${modsText(it) ? `<p class="order-item__mods t-body-r-12">${modsText(it)}</p>` : ''}
             </div>
             <div class="order-item__bottom">
-              <span class="price t-body-r-18">${rub(unitPrice(it) * it.qty)}</span>
+              <span class="price t-body-r-18" data-roll="price:${it.key}">${rub(unitPrice(it) * it.qty)}</span>
               ${readonly ? `
               <div class="stepper is-static" aria-label="${it.qty} шт">
                 <span class="round-btn" aria-hidden="true">${icon('minus')}</span>
@@ -666,7 +997,7 @@
               </div>` : `
               <div class="stepper">
                 <button class="round-btn pressable" data-qty="-1" aria-label="Убрать одну">${icon('minus')}</button>
-                <span class="count t-btn-r-m">${it.qty}</span>
+                <span class="count t-btn-r-m" data-roll="count:${it.key}">${it.qty}</span>
                 <button class="round-btn pressable" data-qty="1" aria-label="Добавить ещё">${icon('plus')}</button>
               </div>`}
             </div>
@@ -713,22 +1044,22 @@
           <button class="glass-btn trash pressable" data-clear aria-label="Очистить заказ">${icon('trash')}</button>
         </div>
         <div class="c-status">
-          <span class="status t-body-m-16" data-s="${state.status}">${st.label}</span>
-          <span class="timer t-btn-r-s">время ожидания ${icon('clock', 16)} ${st.wait} мин</span>
+          <span class="status t-body-m-16" data-s="${state.status}" data-roll="status">${st.label}</span>
+          <span class="timer t-btn-r-s">время ожидания ${icon('clock', 16)} <span data-roll="wait">${st.wait} мин</span></span>
         </div>
       </header>
       <footer class="checkout">
         <div class="checkout__row">
           <button class="pay-menu pressable" data-open-pay>
             <span class="pay-menu__detail t-btn-r-s">Способ оплаты ${icon('chevron-right', 16)}</span>
-            <span class="pay-menu__method t-btn-r-s">${icon(pay.icon, 20)}${pay.label}</span>
+            <span class="pay-menu__method t-btn-r-s">${icon(pay.icon, 20)}<span data-roll="pay">${pay.label}</span></span>
           </button>
           <div class="total">
             <span class="t-body-r-16">Итого</span>
-            <span class="t-body-m-24">${rub(cartTotal())}</span>
+            <span class="t-body-m-24" data-roll="total">${rub(cartTotal())}</span>
           </div>
         </div>
-        <button class="primary-btn pressable t-btn-m-l" data-pay>${state.payment === 'cash' ? 'Заказать' : 'Оплатить'}</button>
+        <button class="primary-btn pressable t-btn-m-l" data-pay><span data-roll="pay-btn">${state.payment === 'cash' ? 'Заказать' : 'Оплатить'}</span></button>
       </footer>`;
   }
 
@@ -736,9 +1067,19 @@
     const top = currentScroll('cart');
     const up = screens.cart.querySelector('.upsell');
     const left = up ? up.scrollLeft : 0;
+    const before = snapRolls(screens.cart);
+    const oldImgs = new Map([...screens.cart.querySelectorAll('[data-row]')].map((r) => [r.dataset.row, r.querySelector('.order-item__img img')]));
     renderCart(newKeys);
+    // карусель «Попробуйте ещё» не меняется — возвращаем прежние узлы,
+    // иначе картинки (loading="lazy") грузятся заново и карточки мерцают
+    if (up) screens.cart.querySelector('.upsell').replaceWith(up);
+    screens.cart.querySelectorAll('[data-row]').forEach((r) => {
+      const was = oldImgs.get(r.dataset.row);
+      if (was) r.querySelector('.order-item__img img').replaceWith(was);
+    });
+    playRolls(screens.cart, before);
     setCurrentScroll('cart', top);
-    screens.cart.querySelector('.upsell').scrollLeft = left;
+    if (up) up.scrollLeft = left;
     renderDock();
   }
 
@@ -763,9 +1104,11 @@
       const merged = state.cart.find((x) => x !== item && x.key === cartKey(item));
       if (merged) { merged.qty += item.qty; state.cart = state.cart.filter((x) => x !== item); } else item.key = cartKey(item);
       row.querySelectorAll('[data-set-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.setMode === '1') === item.takeaway)));
+      row.querySelector('.action-bar').dataset.takeaway = item.takeaway ? '1' : '0';
+      roll(row.querySelector('[data-toggle-row] [data-roll]'), item.takeaway ? 'с собой' : 'на месте');
       state.openRow = null;
-      row.classList.remove('is-open');
-      setTimeout(refreshCart, 260);
+      // сначала видно, как подложка переехала, потом строка закрывается
+      setTimeout(() => { row.classList.remove('is-open'); setTimeout(refreshCart, 260); }, 240);
     } else if (t.dataset.upsell) {
       const keys = state.cart.map((x) => x.key);
       addToCart(defaultItem(byId(t.dataset.upsell)));
@@ -877,28 +1220,68 @@
 
   let sheetKind = null;
   let sheetTimer = 0;
+  // Safari 26 сам не пересчитывает заливку статус-бара — толкаем прокруткой на 1px
+  function nudgeBars() {
+    if (!isNative()) return;
+    const y = window.scrollY;
+    window.scrollTo(0, y - 1);
+    setTimeout(() => window.scrollTo(0, y), 150);
+  }
+  // Safari 26 помнит элемент, который был fixed у верхнего края, и красит статус-бар
+  // его цветом, даже если потом сменить ему position. Поэтому на время шторки шапка
+  // подменяется копией, которая никогда не была fixed (absolute на месте прокрутки),
+  // а оригинал прячется. Тогда верхний fixed-слой один — затемнение.
+  let standins = [];
+  function swapHeaders(on) {
+    if (on) {
+      document.querySelectorAll('.is-current .home-header, .is-current .home-bar, .is-current .c-header').forEach((h) => {
+        const c = h.cloneNode(true);
+        c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+        c.classList.add('is-standin'); c.setAttribute('aria-hidden', 'true'); c.inert = true;
+        h.after(c); h.classList.add('is-swapped'); standins.push([h, c]);
+      });
+    } else {
+      standins.forEach(([h, c]) => { h.classList.remove('is-swapped'); c.remove(); });
+      standins = [];
+    }
+  }
   function openSheet(kind) {
     clearTimeout(sheetTimer);
     sheetKind = kind;
     if (kind === 'order') renderOrderSheet(); else renderPaySheet();
     sheet.classList.toggle('sheet--order', kind === 'order');
     sheet.setAttribute('aria-label', kind === 'order' ? `Заказ №${state.order.no}` : 'Способ оплаты');
+    // в нативном режиме слой и шторка — прямо в body, как портал Radix
+    const host = isNative() ? document.body : $('#app');
+    if (overlay.parentNode !== host) { host.appendChild(overlay); host.appendChild(sheet); }
+    if (isNative()) {
+      // шапка и затемнение встают на текущую прокрутку (absolute, не fixed)
+      document.documentElement.style.setProperty('--lock-y', `${window.scrollY}px`);
+      document.body.dataset.scrollLocked = '';
+      swapHeaders(true);
+    }
+    // статус-бар берёт цвет затемнения: theme-color снят
+    setThemeColor(null);
+    overlay.classList.remove('is-hiding');
     overlay.hidden = false; sheet.hidden = false;
     sheet.classList.remove('is-hiding');
     sheet.getBoundingClientRect();
     requestAnimationFrame(() => { overlay.classList.add('is-visible'); sheet.classList.add('is-visible'); });
     sheet.querySelector('[data-close-sheet]').focus({ preventScroll: true });
-    // статус-бар и панели Safari — в цвет затемнения (background/overlay поверх
-    // светлого экрана): Safari 26 берёт их цвет из фона страницы, а не из theme-color
-    setThemeColor('#4e4e4e');
-    document.documentElement.style.setProperty('--page-bg', '#4c4c4c');
   }
   function closeSheet() {
     overlay.classList.remove('is-visible');
+    overlay.classList.add('is-hiding');
     sheet.classList.add('is-hiding');
     sheet.classList.remove('is-visible');
-    setPageBg(stack[stack.length - 1]);
-    sheetTimer = setTimeout(() => { overlay.hidden = true; sheet.hidden = true; sheetKind = null; }, 300);
+    // запас, блокировку прокрутки и цвета страницы возвращаем, когда затемнение погасло
+    sheetTimer = setTimeout(() => {
+      overlay.hidden = true; sheet.hidden = true; sheetKind = null;
+      delete document.body.dataset.scrollLocked;
+      swapHeaders(false);
+      setPageBg(stack[stack.length - 1]);
+      nudgeBars();
+    }, 300);
   }
   overlay.addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
