@@ -402,11 +402,22 @@
     const heroControls = $('.hero__controls');
     const onScroll = () => {
       const y = currentScroll('home');
-      // подписи hero гаснут, подходя к шапке, чтобы не просвечивать под градиентом
-      const gap = heroControls.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
-      heroControls.style.opacity = Math.max(0, Math.min(1, gap / 48)).toFixed(3);
-      // табы прилипли к шапке → белый фон шапки продлевается под них
-      const stuck = y > 0 && tabs.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + 0.5;
+      // верх области прокрутки: документ на телефоне или внутренний .scroll
+      const top = isNative() && screens.home.classList.contains('is-current') ? 0 : scroll.getBoundingClientRect().top;
+      // сколько осталось табам до точки прилипания (её задаёт sticky top)
+      const toStick = tabs.getBoundingClientRect().top - top - parseFloat(getComputedStyle(tabs).top);
+      // подписи hero гаснут на последних 48px, чтобы тулбар не обрезал их на ходу
+      heroControls.style.opacity = Math.max(0, Math.min(1, toStick / 48)).toFixed(3);
+      // шапка с логотипом — только вверху. Ниже: есть заказ → тулбар со статусом,
+      // нет — шапки нет; табы дошли до верха → они добавляются в тулбар
+      const stuck = y > 0 && toStick <= 0.5;
+      const hasOrder = screens.home.classList.contains('has-order');
+      const hidden = y > 0 && !stuck && !hasOrder;
+      header.classList.toggle('is-hidden', hidden);
+      header.classList.toggle('is-compact', y > 0 && !hidden);
+      header.querySelector('.home-header__controls').inert = y > 0;
+      bar.classList.toggle('is-hidden', hidden);
+      bar.classList.toggle('is-status', y > 0 && !hidden && !stuck);
       bar.classList.toggle('is-stuck', stuck);
     };
     homeOnScroll = onScroll;

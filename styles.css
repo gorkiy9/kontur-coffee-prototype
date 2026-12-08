@@ -246,16 +246,30 @@ svg.ic { display: block; flex-shrink: 0; }
 /* ==========================================================================
    HOME
    ========================================================================== */
-/* Toolbar Large (123:14399): pt16 · Controls (48 + pb16) · Body (статус 40 + pb16) · Tab Bar 48, снизу без отступа */
-.screen--home { --hh: 80px; --bar-tabs: 48px; }
-.screen--home.has-order { --hh: 136px; }
+/* Toolbar Large (123:14399): pt16 · Controls (48 + pb16) · Body (статус 40 + pb16) · Tab Bar 48, снизу без отступа.
+   Шапка с логотипом — только вверху страницы (макет 95:11497): при прокрутке
+   она уходит, а когда табы доходят до верха, появляется тулбар без Controls —
+   pt16 · статус заказа (если есть) · табы (95:11624). Пока табы не дошли,
+   при активном заказе тулбар показывает только статус. --tb — высота Body. */
+.screen--home { --hh: 80px; --tb: 0px; --bar-tabs: 48px; --controls-h: 64px; }
+.screen--home.has-order { --hh: 136px; --tb: 56px; }
 .home-header {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3;
   padding: 16px 16px 0;
   display: flex; flex-direction: column;
   color: var(--text-default-primary);
+  transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-out);
 }
-.home-header__controls { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 16px; }
+.home-header__controls {
+  display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 16px;
+  transition: opacity 160ms var(--ease-out);
+}
+/* тулбар у табов: Controls скрыты, статус поднимается на их место */
+.home-header.is-compact { transform: translateY(calc(-1 * var(--controls-h))); }
+.home-header.is-compact .home-header__controls,
+.home-header.is-hidden .home-header__controls { opacity: 0; pointer-events: none; }
+/* между верхом и табами шапки нет — уходит вверх вместе с контентом */
+.home-header.is-hidden { opacity: 0; transform: translateY(calc(-1 * var(--controls-h) - 12px)); pointer-events: none; }
 #orderSlot:not(:empty) { padding-bottom: 16px; }
 /* Фон шапки: всегда белый с тенью (макет 14:1351). Когда табы прилипают
    к шапке, фон продлевается под них, и тень уходит под табы.
@@ -266,10 +280,14 @@ svg.ic { display: block; flex-shrink: 0; }
   position: absolute; top: 0; left: 0; right: 0; z-index: 1;
   height: calc(240px + var(--sat)); pointer-events: none;
   background: var(--fill-vibrant-primary); box-shadow: var(--shadow-toolbar-top);
-  transform: translateY(calc(var(--hh) + var(--sat) + var(--bar-extra, 0px) - 100%));
+  transform: translateY(calc(var(--hh) + var(--sat) - 100%));
   transition: transform 260ms var(--ease-out);
 }
-.home-bar.is-stuck { --bar-extra: var(--bar-tabs); }
+/* тень тоже уводим за край, иначе она подсвечивает верх */
+.home-bar.is-hidden { transform: translateY(calc(-100% - 24px)); }
+/* между верхом и табами при активном заказе — тулбар только со статусом */
+.home-bar.is-status { transform: translateY(calc(16px + var(--tb) + var(--sat) - 100%)); }
+.home-bar.is-stuck { transform: translateY(calc(16px + var(--tb) + var(--bar-tabs) + var(--sat) - 100%)); }
 
 /* Плашка текущего заказа — Toolbar Status «Order» */
 .order-banner.is-new { animation: banner-in 460ms var(--ease-out) 300ms backwards; }
@@ -309,7 +327,7 @@ svg.ic { display: block; flex-shrink: 0; }
 
 /* Tab Bar 48: табы с отступом 12 со всех сторон, без промежутков */
 .tabs {
-  position: sticky; top: 80px; z-index: 2; height: 48px;
+  position: sticky; top: 16px; z-index: 2; height: 48px;
   display: flex; justify-content: center; padding: 0 16px;
 }
 .tab { padding: 12px; color: var(--text-default-tretiary); transition: color 200ms ease; }
@@ -422,7 +440,7 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 
 /* Options carousel */
-/* Order Detail: 120 шириной, радиус 20, стекло; выбранная — белая обводка и +8 сверху и снизу */
+/* Order Detail: 120 шириной, радиус 20, стекло; выбранная — градиентная обводка и +8 сверху и снизу */
 .options {
   position: absolute; left: 0; right: 0; bottom: 80px; z-index: 2;
   display: flex; gap: 8px; align-items: flex-end;
@@ -432,19 +450,34 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 .options::-webkit-scrollbar { display: none; }
 .opt {
+  position: relative;
   flex: 0 0 120px; border-radius: 20px; border: 1px solid transparent;
   display: flex; flex-direction: column; align-items: center; text-align: center;
   background: var(--fill-glass);
   backdrop-filter: var(--blur-blur); -webkit-backdrop-filter: var(--blur-blur);
-  transition: opacity 200ms ease, padding 300ms var(--ease-drawer), border-color 200ms ease, transform 160ms var(--ease-out);
+  transition: padding 300ms var(--ease-drawer), transform 160ms var(--ease-out);
 }
+/* Обводка выбранной (Figma, stroke inside 1px): два линейных градиента белого —
+   30% сверху и 60% из нижнего правого угла, оба уходят в прозрачность.
+   Рисуется кольцом через маску поверх рамки, проявляется opacity. */
+.opt::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
+  background:
+    linear-gradient(173deg, rgba(255, 255, 255, 0.3) -17.5%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(340deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 39%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0; pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.opt.is-active::before { opacity: 1; }
 .opt__head { min-height: 57px; width: 100%; padding: 11px 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; }
 .opt__head .t-body-r-12 { color: var(--text-vibrant-secondary); }
 .opt__pick { height: 40px; width: 100%; display: flex; align-items: center; justify-content: center; margin-bottom: -1px; }
 .opt__pick .val { flex: 1 0 0; }
 .opt__step { width: 40px; height: 40px; display: grid; place-items: center; color: var(--icon-vibrant-primary); }
-.opt.is-active { padding: 8px 0; border-color: var(--fill-vibrant-primary); }
-.is-picking .opt:not(.is-active) { opacity: 0.5; }
+.opt.is-active { padding: 8px 0; }
 /* в режиме выбора ряд двигает свайп (app.js), а не прокрутка */
 .is-picking .options { overflow: visible; touch-action: none; }
 
@@ -740,8 +773,8 @@ svg.ic { display: block; flex-shrink: 0; }
    фон и фото — под ними */
 .home-header, .c-header, .p-header { padding-top: calc(16px + var(--sat)); }
 .hero { height: calc(var(--hh) + 438px + var(--sat)); }
-.tabs { top: calc(var(--hh) + var(--sat)); }
-.grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - var(--hh) - 48px - var(--sat)); }
+.tabs { top: calc(16px + var(--tb) + var(--sat)); }
+.grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - 16px - var(--tb) - 48px - var(--sat)); }
 .native .grid { --screen-h: 100lvh; }
 .dock, .p-mode, .p-add { bottom: calc(8px + var(--sab)); }
 .options { bottom: calc(80px + var(--sab)); }
@@ -794,6 +827,8 @@ svg.ic { display: block; flex-shrink: 0; }
   .card, .choice, .order-row.is-new, .order-banner.is-new,
   .sheet--order.is-visible .sh-scroll, .sheet--order.is-visible .sh-title { animation-name: fade-only; }
   .home-bar { transition-property: none; }
+  .home-header { transition-property: opacity; }
+  .home-header.is-hidden { transform: translateY(calc(-1 * var(--controls-h))); }
   .p-mode__thumb, .action-bar__thumb, .roll__col, .options { transition: none; }
   .screen::after { transition-duration: 0ms; }
   @keyframes fade-only { from { opacity: 0; } }
