@@ -58,7 +58,7 @@
       { id: 'carrot-cake', name: 'Морковный торт', price: 240, food: true, nut: NUT(0, 390, 4.4, 20, 47) },
       { id: 'brownie', name: 'Брауни', price: 170, food: true, nut: NUT(10, 370, 4.9, 21, 42) },
       { id: 'syrniki', name: 'Сырники со сметаной', price: 240, food: true, nut: NUT(0, 420, 21, 22, 34) },
-      { id: 'salmon-sandwich', name: 'Сэндвич с лососем', price: 120, food: true, nut: NUT(0, 310, 16, 13, 30) },
+      { id: 'salmon-sandwich', name: 'Сэндвич с лососем', price: 320, food: true, nut: NUT(0, 310, 16, 13, 30) },
     ],
   };
   const TABS = [['seasonal', 'Сезонное'], ['coffee', 'Кофе'], ['noncoffee', 'Не кофе'], ['food', 'Еда']];
@@ -66,19 +66,23 @@
   const byId = (id) => ALL.find((x) => x.id === id);
   const UPSELL = ['croissant', 'cinnabon', 'syrniki', 'salmon-sandwich', 'brownie', 'almond-croissant'];
 
+  // Цены добавок — как в макете «Страница продукта»
   const MILKS = [
-    ['cow', 'Коровье', 0], ['lactose', 'Безлактозное', 85], ['hazel', 'Фундучное', 85],
-    ['coco', 'Кокосовое', 85], ['oat', 'Овсяное', 85], ['banana', 'Банановое', 85],
+    ['cow', 'Коровье', 0], ['lactose', 'Безлактозное', 50], ['hazel', 'Фундучное', 50],
+    ['coco', 'Кокосовое', 0], ['oat', 'Овсяное', 50], ['banana', 'Банановое', 50],
   ];
   const SUGARS = [['white', 'Белый'], ['cane', 'Тростниковый'], ['sweetener', 'Сахарозаменитель']];
   const CAFS = [['caf', 'С кофеином'], ['decaf', 'Декаф']];
   const EXTRA_SHOT = 80;
-  const EXTRA_VOLUME = 40;
+  const EXTRA_VOLUME = 50;
 
+  /* Загрузка кофейни (Toolbar Status / Dock). wait — ожидание без заказа,
+     step — сколько добавляет каждая позиция: док показывает минимальное время
+     приготовления заказа (макет «Док с заказом»: 5 / 15 / 25 мин) */
   const STATUSES = [
-    { label: 'Свободно', orders: 0, wait: 4 },
-    { label: 'Очередь', orders: 5, wait: 8 },
-    { label: 'Аншлаг', orders: 14, wait: 15 },
+    { label: 'Свободно', orders: 0, wait: 4, step: 1 },
+    { label: 'Очередь', orders: 5, wait: 8, step: 3.5 },
+    { label: 'Аншлаг', orders: 14, wait: 15, step: 10 / 3 },
   ];
 
   const state = {
@@ -87,8 +91,12 @@
     cart: [], // {key, id, qty, vol, shots, milk, sugar, takeaway}
     payment: 'card',
     openRow: null,
-    order: null, // {no, items, total, payment, wait} — оплаченный заказ (макеты 858–860)
+    prep: { mode: 'asap', time: null }, // «Как приготовить?»: побыстрее или ко времени (HH:MM)
+    orders: [], // [{no, items, total, payment, left, prep, ready}] — оплаченные заказы
+    viewOrder: null, // номер заказа, открытого в шторке деталей
   };
+  // заказ в шторке деталей; без номера — единственный
+  const viewedOrder = () => state.orders.find((o) => o.no === state.viewOrder) || null;
   let orderSeq = 28;
 
   /* ------------------------------------------------------------------ Helpers */
@@ -114,18 +122,24 @@
     let s = p.price;
     if (it.vol !== p.vol) s += EXTRA_VOLUME;
     if (p.coffee) s += Math.max(0, it.shots - 1) * EXTRA_SHOT;
-    const milk = MILKS.find((m) => m[0] === it.milk);
+    const milk = it.milk && MILKS.find((m) => m[0] === it.milk);
     if (p.milk && milk) s += milk[2];
     return s;
   };
   const cartTotal = () => state.cart.reduce((s, it) => s + unitPrice(it) * it.qty, 0);
+  const cartCount = () => state.cart.reduce((s, it) => s + it.qty, 0);
+  // минимальное время приготовления заказа при текущей загрузке
+  const prepTime = () => {
+    const st = STATUSES[state.status];
+    return Math.round(st.wait + Math.max(1, cartCount()) * st.step);
+  };
   const cartKey = (it) => [it.id, it.vol, it.shots, it.decaf, it.milk, it.sugar, it.sugarType, it.takeaway].join('|');
 
   const modsText = (it) => {
     const p = byId(it.id);
     if (p.food) return '';
     const parts = [];
-    if (p.milk && it.milk !== 'cow') parts.push(`молоко ${MILKS.find((m) => m[0] === it.milk)[1].toLowerCase()}`);
+    if (p.milk && it.milk) parts.push(`молоко ${MILKS.find((m) => m[0] === it.milk)[1].toLowerCase()}`);
     if (p.coffee && it.decaf) parts.push('декаф');
     if (p.coffee && it.shots > 1) parts.push(`эспрессо x${it.shots}`);
     if (it.sugar) {
@@ -143,7 +157,7 @@
   }
   const defaultItem = (p) => (p.food
     ? { id: p.id, takeaway: true }
-    : { id: p.id, vol: p.vol, shots: 1, decaf: false, milk: 'cow', sugar: 0, sugarType: 'white', takeaway: true });
+    : { id: p.id, vol: p.vol, shots: 1, decaf: false, milk: null, sugar: 0, sugarType: 'white', takeaway: true });
 
   /* ------------------------------------------------------------------ Navigation */
   const screens = { home: $('#home'), product: $('#product'), cart: $('#cart') };
@@ -169,6 +183,21 @@
     setPageBg(name);
     // деталка: прокручиваем на запас над экраном, чтобы фото было и за статус-баром
     if (isNative()) window.scrollTo(0, name === 'product' ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--over')) || 0 : y);
+    if (name === 'home') requestAnimationFrame(() => homeOnScroll());
+    // экран встал — Safari должен забыть fixed-шапку и низ прошлого экрана
+    if (sheetKind) resyncSheetBars(); else nudgeBars();
+  }
+  // шторку открыли, пока экран ещё въезжал (например, сразу после оплаты): переход
+  // в конце вернул белый цвет темы и прокрутку, а подмены сняты с прошлого экрана —
+  // ставим их заново уже под текущим экраном и просим Safari перекрасить панели
+  function resyncSheetBars() {
+    if (!sheetKind || !isNative()) return;
+    setThemeColor(null);
+    applySheetBar(sheetKind);
+    swapHeaders(false);
+    document.documentElement.style.setProperty('--lock-y', `${window.scrollY}px`);
+    swapHeaders(true);
+    nudgeBars();
   }
   function setPageBg(name) {
     document.documentElement.style.setProperty('--page-bg', PAGE_BG[name]);
@@ -337,11 +366,11 @@
       <div class="home-bar" id="homeBar" aria-hidden="true"></div>
       <header class="home-header" id="homeHeader">
         <div class="home-header__controls">
-          <div>
+          <div class="home-header__title">
             <div class="sign" role="img" aria-label="Контур Кофе"></div>
             <p class="subtitle t-body-r-14">2 этаж, до 22:00</p>
           </div>
-          <button class="glass-btn pressable" aria-label="Профиль">${icon('person')}</button>
+          <button class="glass-btn glass-btn--secondary pressable" aria-label="Профиль">${icon('person')}</button>
         </div>
         <div id="orderSlot"></div>
       </header>
@@ -380,6 +409,7 @@
       const stuck = y > 0 && tabs.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + 0.5;
       bar.classList.toggle('is-stuck', stuck);
     };
+    homeOnScroll = onScroll;
     scroll.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('scroll', () => { if (isNative()) onScroll(); }, { passive: true });
   }
@@ -391,28 +421,58 @@
         <div class="card__img"><img src="${img(p.id, 'card')}" alt="" loading="lazy"></div>
         <div class="card__body t-body-r-16">
           <span class="name">${p.name}</span>
-          <span class="price">${p.price}₽</span>
+          <span class="price">${rub(p.price)}</span>
         </div>
       </button>`).join('');
   }
 
-  /* Плашка заказа в шапке (858). isNew — плашка проявляется после возврата на главную */
+  /* Статус заказа (макет «Отслеживание заказа»): готовят → забирать в → готов */
+  const orderStatus = (o) => {
+    if (o.ready) return { label: 'Готов!', time: '', sheet: 'Готов!' };
+    if (o.prep.mode === 'time') return { label: 'Забирать в', time: o.prep.time, sheet: 'Заберёте в' };
+    return { label: 'Готовят', time: `${o.left} мин`, sheet: 'Готовится' };
+  };
+  const timerHTML = (label, time, roll) => `${label ? `<span data-roll="${roll}-l">${label}</span>` : ''}${time ? `${icon('clock', 16)}<span data-roll="${roll}-t">${time}</span>` : ''}`;
+
+  /* Плашка заказа в шапке — Toolbar Status «Order». isNew — проявляется после возврата на главную */
+  // пересчёт состояний главной, завязанных на прокрутку (вызывается и при возврате на неё)
+  let homeOnScroll = () => {};
   function renderOrderBanner(isNew = false) {
-    const o = state.order;
-    screens.home.classList.toggle('has-order', !!o);
-    $('#orderSlot').innerHTML = o ? `
-      <button class="order-banner ${isNew ? 'is-new' : ''}" data-open-order aria-label="Заказ №${o.no}, готовится, ${o.wait} мин">
-        <span class="order-banner__no t-body-m-16">Заказ №${o.no}</span>
-        <span class="order-banner__timer t-btn-r-s">Готовится ${icon('clock', 16)}${o.wait} мин</span>
-        ${icon('chevron-right')}
-      </button>` : '';
+    const list = state.orders;
+    screens.home.classList.toggle('has-order', list.length > 0);
+    const slot = $('#orderSlot');
+    if (!list.length) { slot.innerHTML = ''; return; }
+    const before = snapRolls(slot);
+    if (list.length === 1) {
+      const o = list[0];
+      const st = orderStatus(o);
+      slot.innerHTML = `
+        <button class="tstatus order-banner ${isNew ? 'is-new' : ''}" data-open-order aria-label="Заказ №${o.no}: ${st.label} ${st.time}">
+          <span class="tstatus__title tstatus__title--accent t-body-m-14">Заказ №${o.no}</span>
+          <span class="tstatus__details">
+            <span class="tstatus__timer t-btn-r-s">${timerHTML(st.label, st.time, 'ob')}</span>
+            ${icon('chevron-right', 20)}
+          </span>
+        </button>`;
+    } else {
+      // несколько заказов (макет 108:9672): плашка ведёт на список активных
+      slot.innerHTML = `
+        <button class="tstatus order-banner" data-open-orders aria-label="Активные заказы: ${list.length}">
+          <span class="tstatus__title tstatus__title--accent t-body-m-14">Активные заказы</span>
+          <span class="tstatus__details">
+            <span class="tstatus__timer t-btn-r-s"><span data-roll="ob-n">${list.length}</span></span>
+            ${icon('chevron-right', 20)}
+          </span>
+        </button>`;
+    }
+    if (!isNew) playRolls(slot, before);
+    requestAnimationFrame(() => homeOnScroll());
   }
 
-  /* Отмена: плашка гаснет, шапка сжимается, контент мягко поднимается (FLIP) */
+  /* Отмена последнего заказа: плашка гаснет, шапка сжимается, контент мягко поднимается (FLIP) */
   function removeOrderBanner() {
     const banner = $('.order-banner');
     const done = () => {
-      state.order = null;
       renderOrderBanner();
       if (reduced()) return;
       $('#homeScroll').animate([{ transform: 'translateY(48px)' }, { transform: 'none' }], { duration: 420, easing: EASE_DRAWER });
@@ -460,8 +520,8 @@
     dock.classList.toggle('has-cart', has);
 
     if (cart) {
-      roll(cart.querySelector('.dock__wait'), `${st.wait} мин`);
-      roll(cart.querySelector('.dock__total'), `${cartTotal()}₽`);
+      roll(cart.querySelector('.dock__wait'), `${prepTime()} мин`);
+      roll(cart.querySelector('.dock__total'), rub(cartTotal()));
       const want = [...new Set(state.cart.map((x) => x.id))].slice(-3).reverse();
       const have = new Map([...items.children].map((el) => [el.dataset.id, el]));
       have.forEach((el, id) => { if (!want.includes(id)) el.remove(); });
@@ -492,14 +552,14 @@
   }
 
   screens.home.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-quick],[data-go-cart],[data-cycle-status],[data-open-order]');
+    const t = e.target.closest('[data-tab],[data-open],[data-quick],[data-go-cart],[data-cycle-status],[data-open-order],[data-open-orders]');
     if (!t) return;
     if (t.dataset.tab) {
       if (t.dataset.tab === state.tab) return;
       state.tab = t.dataset.tab;
       document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === state.tab));
       const tabs = $('#tabs');
-      const stickAt = $('.hero').offsetHeight - $('#homeHeader').offsetHeight;
+      const stickAt = $('.hero').offsetHeight - parseFloat(getComputedStyle(tabs).top);
       if (currentScroll('home') > stickAt) setCurrentScroll('home', stickAt);
       renderGrid();
     } else if (t.dataset.open) {
@@ -510,7 +570,10 @@
       addToCart(defaultItem(byId(t.dataset.quick)));
       renderDock({ pulse: 1 });
     } else if ('openOrder' in t.dataset) {
+      state.viewOrder = state.orders[0].no;
       openSheet('order');
+    } else if ('openOrders' in t.dataset) {
+      openSheet('orders');
     } else if ('goCart' in t.dataset) {
       openCart();
     } else if ('cycleStatus' in t.dataset) {
@@ -534,36 +597,41 @@
     const defs = [{ key: 'vol', title: 'Объем' }];
     if (p.coffee) defs.push({ key: 'shots', title: 'Эспрессо' });
     if (p.milk) defs.push({ key: 'milk', title: 'Молоко' });
-    defs.push({ key: 'sugar', title: 'Cахар' });
+    defs.push({ key: 'sugar', title: 'Сахар' });
     return defs;
   }
 
   function optionInner(def) {
+    // Order Detail: заголовок 14 Medium, подзаголовок 12; низ — значение 16 / степпер / «+»
+    const head = (sub, key) => `<div class="opt__head"><span class="t-btn-m-s">${def.title}</span>${sub ? `<span class="t-body-r-12" data-roll="${key}">${sub}</span>` : ''}</div>`;
+    const add = (label) => `<span class="opt__step" role="presentation" aria-label="${label}">${icon('plus', 20)}</span>`;
     if (def.key === 'vol') {
-      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span></div>
-        <div class="opt__pick"><span class="val t-btn-m-m" data-roll="vol">${draft.vol} мл</span></div>`;
+      return `${head()}
+        <div class="opt__pick"><span class="val t-btn-r-m" data-roll="vol">${draft.vol} мл</span></div>`;
     }
     if (def.key === 'shots') {
-      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12" data-roll="shots-sub">${draft.decaf ? 'декаф' : 'с кофеином'}</span></div>
+      return `${head(draft.decaf ? 'декаф' : 'с кофеином', 'shots-sub')}
         <div class="opt__pick">
-          <span class="opt__step" data-step="shots:-1" role="button" aria-label="Меньше эспрессо">${icon('minus')}</span>
-          <span class="val t-btn-m-m" data-roll="shots">${draft.shots}</span>
-          <span class="opt__step" data-step="shots:1" role="button" aria-label="Больше эспрессо">${icon('plus')}</span>
+          <span class="opt__step" data-step="shots:-1" role="button" aria-label="Меньше эспрессо">${icon('minus', 20)}</span>
+          <span class="val t-btn-r-m" data-roll="shots">${draft.shots}</span>
+          <span class="opt__step" data-step="shots:1" role="button" aria-label="Больше эспрессо">${icon('plus', 20)}</span>
         </div>`;
     }
     if (def.key === 'milk') {
-      const m = MILKS.find((x) => x[0] === draft.milk);
-      return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12" data-roll="milk-sub">${m[1].toLowerCase()}</span></div>
-        <div class="opt__pick"><span class="val t-btn-m-m" data-roll="milk">${m[2]}₽</span></div>`;
+      const m = draft.milk && MILKS.find((x) => x[0] === draft.milk);
+      if (!m) return `${head()}<div class="opt__pick">${add('Выбрать молоко')}</div>`;
+      return `${head(m[1].toLowerCase(), 'milk-sub')}
+        <div class="opt__pick"><span class="val t-btn-r-m" data-roll="milk">${m[2] ? `+ ${m[2]} ₽` : '0 ₽'}</span></div>`;
     }
     // sugar
+    if (!draft.sugar) return `${head()}<div class="opt__pick">${add('Добавить сахар')}</div>`;
     const sugarName = SUGARS.find((x) => x[0] === draft.sugarType)[1].toLowerCase();
-    return `<div class="opt__head"><span class="t-btn-r-s">${def.title}</span><span class="t-body-r-12" data-roll="sugar-sub">${sugarName}</span></div>
-      <div class="opt__pick">${draft.sugar
-        ? `<span class="opt__step" data-step="sugar:-1" role="button" aria-label="Меньше сахара">${icon('minus')}</span>
-           <span class="val t-btn-m-m" data-roll="sugar">${draft.sugar}</span>
-           <span class="opt__step" data-step="sugar:1" role="button" aria-label="Больше сахара">${icon('plus')}</span>`
-        : `<span class="opt__step" data-step="sugar:1" role="button" aria-label="Добавить сахар">${icon('plus')}</span>`}</div>`;
+    return `${head(sugarName, 'sugar-sub')}
+      <div class="opt__pick">
+        <span class="opt__step" data-step="sugar:-1" role="button" aria-label="Меньше сахара">${icon('minus', 20)}</span>
+        <span class="val t-btn-r-m" data-roll="sugar">${draft.sugar}</span>
+        <span class="opt__step" data-step="sugar:1" role="button" aria-label="Больше сахара">${icon('plus', 20)}</span>
+      </div>`;
   }
 
   function renderProduct() {
@@ -573,7 +641,7 @@
       <div class="p-hero"><img src="${img(p.id, 'hero')}" alt="" data-close-picker></div>
       <header class="p-header">
         <div class="p-controls">
-          <button class="glass-btn glass-btn--dark pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>
+          <button class="glass-btn glass-btn--dark pressable" data-back aria-label="Закрыть">${icon('xmark')}</button>
           <span class="t-header-m-20">${p.name}</span>
         </div>
         <div class="nutrition">
@@ -586,16 +654,14 @@
       </header>
       <div class="choices" id="choices"></div>
       <div class="options" id="options">
-        ${optionDefs(p).map((d) => `<div class="opt glass pressable" data-opt="${d.key}" role="button" tabindex="0">${optionInner(d)}</div>`).join('')}
+        ${optionDefs(p).map((d) => `<div class="opt pressable" data-opt="${d.key}" role="button" tabindex="0">${optionInner(d)}</div>`).join('')}
       </div>
       <div class="p-mode glass">
         <span class="p-mode__thumb" aria-hidden="true"></span>
         <button class="t-btn-m-s" data-mode="1" aria-pressed="${draft.takeaway}">С собой</button>
         <button class="t-btn-m-s" data-mode="0" aria-pressed="${!draft.takeaway}">На месте</button>
       </div>
-      <div class="p-add glass">
-        <button class="pressable t-btn-m-l" data-add>${icon('plus')}<span id="pPrice">${rub(unitPrice(draft))}</span></button>
-      </div>`;
+      <button class="p-add btn btn--accent" data-add>${icon('plus')}<span id="pPrice">${rub(unitPrice(draft))}</span></button>`;
     screens.product.classList.remove('is-picking');
     // подложка встаёт на место без анимации, как только у переключателя есть размер
     roll($('#pPrice'), rub(unitPrice(draft)), null);
@@ -743,31 +809,29 @@
     const box = $('#choices');
     const p = byId(draft.id);
     let items = [];
+    const priceLine = (pr) => `<span class="t-body-r-12">${pr ? `+ ${pr} ₽` : '0 ₽'}</span>`;
     if (picking === 'vol') {
-      items = [p.vol, p.vol + 100].map((v) => ({ val: v, head: `<span class="t-body-r-12">${v} мл</span>`, sel: draft.vol === v }));
+      items = [p.vol, p.vol + 100].map((v, i) => ({ val: v, head: `<span class="t-body-r-12">${v} мл</span>${priceLine(i ? EXTRA_VOLUME : 0)}`, sel: draft.vol === v }));
     } else if (picking === 'milk') {
-      items = MILKS.map(([k, l, pr]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span><span class="t-body-r-12">${pr ? `+ ${pr} ₽` : '0 ₽'}</span>`, sel: draft.milk === k }));
+      items = MILKS.map(([k, l, pr]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>${priceLine(pr)}`, sel: draft.milk === k }));
     } else if (picking === 'sugar') {
-      items = SUGARS.map(([k, l]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>`, sel: draft.sugarType === k }));
+      items = SUGARS.map(([k, l]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>${priceLine(0)}`, sel: !!draft.sugar && draft.sugarType === k }));
     } else if (picking === 'shots') {
-      items = CAFS.map(([k, l]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>`, sel: draft.decaf === (k === 'decaf') }));
+      items = CAFS.map(([k, l]) => ({ val: k, head: `<span class="t-body-r-12">${l}</span>${priceLine(0)}`, sel: draft.decaf === (k === 'decaf') }));
     }
     // то же подменю уже открыто — меняем только выбор, без повторного появления
     if (box.dataset.for === picking && box.children.length === items.length) {
       items.forEach((it, i) => {
         const b = box.children[i];
         b.classList.toggle('is-selected', it.sel);
-        b.classList.toggle('glass', !it.sel);
         b.setAttribute('aria-pressed', String(it.sel));
-        b.querySelector('.choice__pick').innerHTML = icon(it.sel ? 'checkmark' : 'plus', 20);
       });
       return;
     }
     box.dataset.for = picking;
     box.innerHTML = items.map((it, i) => `
-      <button class="choice ${it.sel ? 'is-selected' : 'glass'}" data-choice="${it.val}" style="animation-delay:${i * 40}ms" aria-pressed="${it.sel}">
+      <button class="choice ${it.sel ? 'is-selected' : ''}" data-choice="${it.val}" style="animation-delay:${i * 40}ms" aria-pressed="${it.sel}">
         <span class="choice__head">${it.head}</span>
-        <span class="choice__pick">${icon(it.sel ? 'checkmark' : 'plus', 20)}</span>
       </button>`).join('');
   }
 
@@ -901,8 +965,12 @@
     } else if (t.dataset.choice) {
       const v = t.dataset.choice;
       if (picking === 'vol') draft.vol = Number(v);
-      else if (picking === 'milk') draft.milk = v;
-      else if (picking === 'sugar') { draft.sugarType = v; if (!draft.sugar) draft.sugar = 1; }
+      // повторное нажатие на выбранное молоко или сахар снимает добавку
+      else if (picking === 'milk') draft.milk = draft.milk === v ? null : v;
+      else if (picking === 'sugar') {
+        if (draft.sugar && draft.sugarType === v) draft.sugar = 0;
+        else { draft.sugarType = v; if (!draft.sugar) draft.sugar = 1; }
+      }
       else if (picking === 'shots') draft.decaf = v === 'decaf';
       renderChoices();
       updateProduct();
@@ -936,7 +1004,7 @@
 
   const PAY = {
     card: { icon: 'card', label: 'МИР 4312' },
-    id: { icon: 'person', label: 'Личный ID' },
+    id: { icon: 'person', label: 'ID сотрудника' },
     cash: { icon: 'cash', label: 'Наличные' },
   };
 
@@ -958,8 +1026,8 @@
       </div>`;
   };
 
-  /* Строка заказа. readonly — в оплаченном заказе (860): без переключателя
-     «с собой / на месте», количество только показывается */
+  /* Строка заказа. readonly — в оплаченном заказе (100:8033): без переключателя
+     «с собой / на месте» и без кнопок − / +, количество только показывается */
   function rowHTML(it, { readonly = false, isNew = false } = {}) {
     const p = byId(it.id);
     const open = !readonly && state.openRow === it.key;
@@ -991,9 +1059,7 @@
               <span class="price t-body-r-18" data-roll="price:${it.key}">${rub(unitPrice(it) * it.qty)}</span>
               ${readonly ? `
               <div class="stepper is-static" aria-label="${it.qty} шт">
-                <span class="round-btn" aria-hidden="true">${icon('minus')}</span>
                 <span class="count t-btn-r-m">${it.qty}</span>
-                <span class="round-btn" aria-hidden="true">${icon('plus')}</span>
               </div>` : `
               <div class="stepper">
                 <button class="round-btn pressable" data-qty="-1" aria-label="Убрать одну">${icon('minus')}</button>
@@ -1006,14 +1072,19 @@
       </div>`;
   }
 
+  // «Как приготовить?»: Побыстрее ⏱ N мин / Заберу в ⏱ 12:35
+  const prepSummary = () => (state.prep.mode === 'time'
+    ? { label: 'Заберу в', time: state.prep.time }
+    : { label: 'Побыстрее', time: `${prepTime()} мин` });
+
   function renderCart(newKeys = []) {
-    const st = STATUSES[state.status];
     const pay = PAY[state.payment];
+    const prep = prepSummary();
 
     screens.cart.innerHTML = `
       <div class="scroll" id="cartScroll">
         <div class="c-body">
-          <div class="c-group">
+          <div class="c-group c-group--list">
             <div class="order-list">
               ${state.cart.map((it) => rowHTML(it, { isNew: newKeys.includes(it.key) })).join('')}
             </div>
@@ -1028,8 +1099,8 @@
                   <div class="mini__body">
                     <p class="t-body-r-14">${p.name}</p>
                     <div class="mini__row">
-                      <span class="price t-body-r-14">${p.price}₽</span>
-                      <button class="mini__add" data-upsell="${id}" aria-label="Добавить ${p.name}">${icon('plus', 20)}</button>
+                      <span class="price t-body-r-14">${rub(p.price)}</span>
+                      <button class="mini__add" data-upsell="${id}" aria-label="Добавить ${p.name}">${icon('plus', 16)}</button>
                     </div>
                   </div>
                 </div>`; }).join('')}
@@ -1039,16 +1110,20 @@
       </div>
       <header class="c-header">
         <div class="c-controls">
-          <button class="glass-btn pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>
+          <button class="glass-btn glass-btn--secondary pressable" data-back aria-label="Назад">${icon('chevron-left')}</button>
           <span class="t-header-m-20">Ваш заказ</span>
-          <button class="glass-btn trash pressable" data-clear aria-label="Очистить заказ">${icon('trash')}</button>
+          <button class="glass-btn glass-btn--secondary glass-btn--destructive pressable" data-clear aria-label="Удалить заказ">${icon('trash')}</button>
         </div>
-        <div class="c-status">
-          <span class="status t-body-m-16" data-s="${state.status}" data-roll="status">${st.label}</span>
-          <span class="timer t-btn-r-s">время ожидания ${icon('clock', 16)} <span data-roll="wait">${st.wait} мин</span></span>
-        </div>
+        <button class="tstatus" data-open-prep>
+          <span class="tstatus__title t-body-m-14">Как приготовить?</span>
+          <span class="tstatus__details">
+            <span class="tstatus__timer t-btn-r-s">${timerHTML(prep.label, prep.time, 'prep')}</span>
+            ${icon('chevron-right', 20)}
+          </span>
+        </button>
       </header>
       <footer class="checkout">
+        <div class="checkout__body">
         <div class="checkout__row">
           <button class="pay-menu pressable" data-open-pay>
             <span class="pay-menu__detail t-btn-r-s">Способ оплаты ${icon('chevron-right', 16)}</span>
@@ -1059,7 +1134,8 @@
             <span class="t-body-m-24" data-roll="total">${rub(cartTotal())}</span>
           </div>
         </div>
-        <button class="primary-btn pressable t-btn-m-l" data-pay><span data-roll="pay-btn">${state.payment === 'cash' ? 'Заказать' : 'Оплатить'}</span></button>
+        <button class="btn btn--primary" data-pay><span data-roll="pay-btn">${state.payment === 'cash' ? 'Заказать' : 'Оплатить'}</span></button>
+        </div>
       </footer>`;
   }
 
@@ -1084,7 +1160,7 @@
   }
 
   screens.cart.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-qty],[data-toggle-row],[data-set-mode],[data-upsell],[data-back],[data-clear],[data-open-pay],[data-pay]');
+    const t = e.target.closest('[data-qty],[data-toggle-row],[data-set-mode],[data-upsell],[data-back],[data-clear],[data-open-pay],[data-open-prep],[data-pay]');
     if (!t) { if (state.openRow) { setOpenRow(null); } return; }
     const row = t.closest('[data-row]');
     const item = row && state.cart.find((x) => x.key === row.dataset.row);
@@ -1116,9 +1192,9 @@
     } else if ('back' in t.dataset) {
       pop();
     } else if ('clear' in t.dataset) {
-      state.cart = [];
-      renderDock();
-      pop('home');
+      openSheet('delete');
+    } else if ('openPrep' in t.dataset) {
+      openSheet('prep');
     } else if ('openPay' in t.dataset) {
       openSheet('pay');
     } else if ('pay' in t.dataset) {
@@ -1139,18 +1215,40 @@
 
   /* Оплата → заказ №N (858): корзина очищается, на главной в шапке появляется плашка */
   function placeOrder() {
-    const st = STATUSES[state.status];
-    state.order = {
+    state.orders.push({
       no: orderSeq++,
       items: state.cart.map((x) => ({ ...x })),
       total: cartTotal(),
       payment: state.payment,
-      wait: st.wait,
-    };
+      left: state.prep.mode === 'time' ? Math.max(prepTime(), minutesUntil(state.prep.time)) : prepTime(),
+      prep: { ...state.prep },
+      ready: false,
+    });
     state.cart = [];
+    state.prep = { mode: 'asap', time: null };
     renderDock();
-    renderOrderBanner(true);
+    // первый заказ — плашка проявляется; следующий — плашка уже есть и меняется по месту
+    renderOrderBanner(state.orders.length === 1);
     pop('home');
+    startOrderTimer();
+  }
+
+  /* Прототип: минута приготовления идёт 3 секунды, в конце заказ «Готов!» */
+  const MINUTE_MS = 3000;
+  let orderTimer = 0;
+  function startOrderTimer() {
+    clearInterval(orderTimer);
+    orderTimer = setInterval(() => {
+      const going = state.orders.filter((o) => !o.ready);
+      if (!going.length) { clearInterval(orderTimer); return; }
+      going.forEach((o) => {
+        o.left = Math.max(0, o.left - 1);
+        if (!o.left) o.ready = true;
+      });
+      renderOrderBanner();
+      if (sheetKind === 'order') updateOrderSheet();
+      else if (sheetKind === 'orders') updateOrdersSheet();
+    }, MINUTE_MS);
   }
 
   function setOpenRow(key) {
@@ -1169,53 +1267,300 @@
   const overlay = $('#overlay');
   const sheet = $('#sheet');
 
+  /* Шапка шторки (Toolbar Blank): белая кнопка закрытия и заголовок по центру */
+  // back — вместо закрытия «назад» к списку активных заказов
+  const sheetToolbar = (title, sub = '', back = false) => `
+    <div class="sh-toolbar">
+      <div class="sh-controls">
+        ${back
+          ? `<button class="glass-btn pressable" data-orders-back aria-label="К активным заказам">${icon('chevron-left')}</button>`
+          : `<button class="glass-btn pressable" data-close-sheet aria-label="Закрыть">${icon('xmark')}</button>`}
+        <div class="sh-title"><span class="t-header-m-20">${title}</span>${sub}</div>
+      </div>
+    </div>`;
+
   function renderPaySheet() {
     sheet.innerHTML = `
-      <div class="sheet__controls">
-        <button class="sheet__close pressable" data-close-sheet aria-label="Закрыть">${icon('xmark')}</button>
-        <span class="t-header-m-20">Способ оплаты</span>
-      </div>
-      <div class="pay-list">
-        ${Object.entries(PAY).map(([k, v]) => `
-          <button class="pay-row" data-pay-method="${k}" aria-pressed="${state.payment === k}">
-            <span class="pay-row__content">${icon(v.icon)}<span class="t-btn-r-m">${v.label}</span></span>
-            <span class="check">${state.payment === k ? icon('checkmark') : ''}</span>
-          </button>`).join('')}
-      </div>
-      <button class="primary-btn pressable t-btn-m-l" data-add-method>Добавить способ оплаты</button>`;
-  }
-
-  /* Детали оплаченного заказа (860) */
-  function renderOrderSheet() {
-    const o = state.order;
-    const pay = PAY[o.payment];
-    sheet.innerHTML = `
-      <div class="os-head">
-        <button class="sheet__close pressable" data-close-sheet aria-label="Закрыть">${icon('xmark')}</button>
-        <div class="os-title">
-          <span class="t-header-m-20">Заказ №${o.no}</span>
-          <span class="os-timer t-btn-r-s">Готовится ${icon('clock', 16)}${o.wait} мин</span>
+      ${sheetToolbar('Способ оплаты')}
+      <div class="sh-content">
+        <div class="list">
+          ${Object.entries(PAY).map(([k, v]) => `
+            <button class="list-row" data-pay-method="${k}" aria-pressed="${state.payment === k}">
+              <span class="list-row__content">${icon(v.icon)}<span class="t-btn-r-m">${v.label}</span></span>
+              <span class="list-row__acc"><span class="list-row__check">${state.payment === k ? icon('checkmark') : ''}</span></span>
+            </button>`).join('')}
         </div>
       </div>
-      <div class="os-body">
-        <div class="c-group">
+      <div class="sh-buttons"><button class="btn btn--secondary" data-add-method><span>Добавить способ оплаты</span></button></div>`;
+  }
+
+  /* «Как приготовить?»: побыстрее или ко времени (нативный выбор времени) */
+  const pad2 = (n) => String(n).padStart(2, '0');
+  // текущее время в минутах от полуночи; ?now=ЧЧ:ММ в адресе подменяет часы (для показа прототипа)
+  // по умолчанию прототип живёт в 12:03 — параметр дописывается в адрес
+  if (!/[?&]now=/.test(location.search)) {
+    const u = new URL(location.href);
+    u.searchParams.set('now', '12:03');
+    history.replaceState(history.state, '', u.toString().replace('now=12%3A03', 'now=12:03'));
+  }
+  const NOW_OVERRIDE = (() => { const m = /[?&]now=(\d{1,2}):?(\d{2})/.exec(location.search); return m ? (+m[1]) * 60 + (+m[2]) : null; })();
+  function nowMin() {
+    if (NOW_OVERRIDE != null) return NOW_OVERRIDE;
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  }
+  // сколько минут осталось до «ЧЧ:ММ» сегодня
+  function minutesUntil(hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    return Math.max(0, Math.ceil((h * 60 + m) - nowMin()));
+  }
+  // «Ко времени»: ближайшее = сейчас + время приготовления, вверх до шага 10 мин; последнее — 21:50
+  const STEP = 10, LAST = 21 * 60 + 50, ROW = 40;
+  const hhmm = (t) => `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
+  const toMin = (v) => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+  function earliestMin() {
+    const t = nowMin() + prepTime();
+    return Math.ceil(t / STEP) * STEP;
+  }
+  const earliestTime = () => hhmm(earliestMin());
+  const clampTime = (t) => Math.min(LAST, Math.max(earliestMin(), t));
+  let prepPicking = false;
+
+  function prepTimeAcc(asap, time) {
+    return !asap
+      ? `<span class="list-row__timer t-btn-r-s">${icon('clock', 16)}${time}</span><span class="list-row__check">${icon('checkmark')}</span>`
+      : `<span class="list-row__detail t-btn-r-m">${earliestMin() > LAST ? 'Сегодня уже нельзя' : 'Выбрать время'}</span><span class="list-row__drill">${icon('chevron-right')}</span>`;
+  }
+  function pickerHTML(t) {
+    const first = earliestMin();
+    const hours = [];
+    for (let h = Math.floor(first / 60); h <= Math.floor(LAST / 60); h++) hours.push(h);
+    const mins = [0, 10, 20, 30, 40, 50];
+    const col = (key, label, vals) => `
+      <div class="tpicker__col" data-col="${key}" role="listbox" tabindex="0" aria-label="${label}">
+        ${vals.map((v) => `<div class="tpicker__item" role="option" data-v="${v}">${pad2(v)}</div>`).join('')}
+      </div>`;
+    return `
+      <div class="tpicker" role="group" aria-label="Время получения">
+        <div class="tpicker__band" aria-hidden="true"></div>
+        ${col('h', 'Часы', hours)}
+        <span class="tpicker__sep" aria-hidden="true">:</span>
+        ${col('m', 'Минуты', mins)}
+      </div>`;
+  }
+  function renderPrepSheet() {
+    // сохранённое время могло устареть, пока шторка была закрыта
+    if (state.prep.mode === 'time') {
+      if (earliestMin() > LAST) state.prep = { mode: 'asap', time: null };
+      else state.prep.time = hhmm(clampTime(toMin(state.prep.time)));
+    }
+    const asap = state.prep.mode === 'asap';
+    const time = state.prep.time;
+    const canTime = earliestMin() <= LAST;
+    sheet.innerHTML = `
+      ${sheetToolbar('Как приготовить?')}
+      <div class="sh-content">
+        <div class="list">
+          <button class="list-row" data-prep="asap" aria-pressed="${asap}">
+            <span class="list-row__content"><span class="t-btn-r-m">Побыстрее</span></span>
+            <span class="list-row__acc">
+              <span class="list-row__timer t-btn-r-s">${icon('clock', 16)}${prepTime()} мин</span>
+              <span class="list-row__check">${asap ? icon('checkmark') : ''}</span>
+            </span>
+          </button>
+          <button class="list-row" data-prep="time" aria-pressed="${!asap}" aria-expanded="${prepPicking}" ${canTime ? '' : 'disabled'}>
+            <span class="list-row__content"><span class="t-btn-r-m">Ко времени</span></span>
+            <span class="list-row__acc" data-prep-acc>${prepTimeAcc(asap, time)}</span>
+          </button>
+        </div>
+      </div>
+      <div class="sh-fill" aria-hidden="true"></div>
+      ${prepPicking && canTime ? pickerHTML() : ''}`;
+    // высокую шторку Safari не берёт для нижней панели и смотрит на страницу под ней —
+    // там подменённый низ корзины; красим его в цвет шторки (под ней его не видно)
+    if (prepPicking && canTime) initPicker(toMin(time));
+  }
+
+  /* Колёса «часы : минуты»: scroll-snap, значение читается, когда прокрутка остановилась */
+  function initPicker(t) {
+    const cols = { h: sheet.querySelector('[data-col="h"]'), m: sheet.querySelector('[data-col="m"]') };
+    const vals = (c) => [...c.children].map((el) => +el.dataset.v);
+    const index = (c) => Math.max(0, Math.min(c.children.length - 1, Math.round(c.scrollTop / ROW)));
+    const scrollToVal = (c, v, smooth) => {
+      const i = vals(c).indexOf(v);
+      if (i >= 0) c.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'instant' });
+    };
+    const paint = () => {
+      const h = vals(cols.h)[index(cols.h)];
+      const first = earliestMin();
+      [...cols.h.children].forEach((el, i) => el.setAttribute('aria-selected', i === index(cols.h)));
+      [...cols.m.children].forEach((el, i) => {
+        el.setAttribute('aria-selected', i === index(cols.m));
+        // минуты раньше ближайшего возможного времени в первом часе — недоступны
+        el.classList.toggle('is-off', h * 60 + +el.dataset.v < first);
+      });
+    };
+    const commit = () => {
+      // пикер уже убран (выбрали «Побыстрее» или закрыли шторку) — запоздалая прокрутка ничего не меняет
+      if (!cols.h.isConnected || !prepPicking) return;
+      const want = vals(cols.h)[index(cols.h)] * 60 + vals(cols.m)[index(cols.m)];
+      const v = clampTime(want);
+      if (v !== want) { scrollToVal(cols.h, Math.floor(v / 60), true); scrollToVal(cols.m, v % 60, true); }
+      state.prep = { mode: 'time', time: hhmm(v) };
+      const acc = sheet.querySelector('[data-prep-acc]');
+      if (acc) acc.innerHTML = prepTimeAcc(false, state.prep.time);
+      refreshCart();
+    };
+    Object.values(cols).forEach((c) => {
+      let timer;
+      c.addEventListener('scroll', () => { paint(); clearTimeout(timer); timer = setTimeout(commit, 120); }, { passive: true });
+      c.addEventListener('click', (e) => {
+        const it = e.target.closest('.tpicker__item');
+        if (it) scrollToVal(c, +it.dataset.v, true);
+      });
+      c.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        c.scrollTo({ top: (index(c) + (e.key === 'ArrowDown' ? 1 : -1)) * ROW, behavior: 'smooth' });
+      });
+    });
+    scrollToVal(cols.h, Math.floor(t / 60), false);
+    scrollToVal(cols.m, t % 60, false);
+    paint();
+  }
+
+  /* Подтверждение удаления всего заказа */
+  function renderDeleteSheet() {
+    sheet.innerHTML = `
+      ${sheetToolbar('Удалить заказ?')}
+      <div class="sh-buttons"><button class="btn btn--destructive" data-confirm-delete><span>Да, удалить весь заказ</span></button></div>`;
+  }
+
+  /* Детали оплаченного заказа: «Готовится ⏱ N мин» → «Готов!» */
+  const orderSubHTML = (o) => {
+    const st = orderStatus(o);
+    return `<span class="sh-timer t-btn-r-s">${timerHTML(st.sheet, o.ready ? '' : st.time, 'os')}</span>`;
+  };
+  let orderFromList = false; // детали открыты из списка активных — в шапке «назад»
+  function renderOrderSheet() {
+    const o = viewedOrder();
+    const pay = PAY[o.payment];
+    sheet.innerHTML = `
+      ${sheetToolbar(`Заказ №${o.no}`, orderSubHTML(o), orderFromList)}
+      <div class="sh-scroll">
+        <div class="sh-content">
           <div class="order-list">${o.items.map((it) => rowHTML(it, { readonly: true })).join('')}</div>
           ${nutritionHTML(o.items)}
         </div>
       </div>
-      <footer class="os-checkout">
+      <footer class="checkout">
+        <div class="checkout__body">
         <div class="checkout__row">
           <div class="pay-menu">
             <span class="pay-menu__detail t-btn-r-s">Способ оплаты</span>
             <span class="pay-menu__method t-btn-r-s">${icon(pay.icon, 20)}${pay.label}</span>
           </div>
           <div class="total">
-            <span class="t-body-r-16">Оплачено</span>
+            <span class="t-body-r-16">${o.payment === 'cash' ? 'К оплате' : 'Оплачено'}</span>
             <span class="t-body-m-24">${rub(o.total)}</span>
           </div>
         </div>
-        <button class="cancel-btn pressable t-btn-m-l" data-cancel-order>Отменить</button>
+        ${o.ready ? '' : '<button class="btn btn--destructive" data-cancel-order><span>Отменить заказ</span></button>'}
+        </div>
       </footer>`;
+  }
+  // заказ приготовился, пока шторка открыта: подзаголовок прокручивается, кнопка отмены уходит
+  function updateOrderSheet() {
+    const o = viewedOrder();
+    const title = sheet.querySelector('.sh-title');
+    if (!o || !title) return;
+    const before = snapRolls(title);
+    title.querySelector('.sh-timer').outerHTML = orderSubHTML(o);
+    playRolls(title, before);
+    const cancel = sheet.querySelector('[data-cancel-order]');
+    if (o.ready && cancel) {
+      if (reduced()) { cancel.remove(); return; }
+      const h = cancel.offsetHeight;
+      cancel.animate([{ opacity: 1, height: `${h}px`, marginTop: '0px' }, { opacity: 0, height: '0px', marginTop: '-16px' }],
+        { duration: 320, easing: EASE_OUT, fill: 'forwards' }).finished.then(() => cancel.remove());
+    }
+  }
+
+  /* Активные заказы (макет 108:9672): готовящиеся сверху, ниже «Готовы».
+     Строка — Order Progress Row: сумма, номер, статус и миниатюры позиций */
+  const progressLine = (o) => {
+    if (o.ready) return '';
+    const st = orderStatus(o);
+    return `<span class="oprow__status t-btn-r-s">${st.sheet === 'Готовится' ? 'Готовится' : 'Забирать в'} <span data-roll="op${o.no}">${st.time}</span></span>`;
+  };
+  const progressRowHTML = (o) => {
+    const ids = [...new Set(o.items.map((x) => x.id))].slice(0, 3);
+    return `
+      <button class="oprow" data-view-order="${o.no}">
+        <span class="oprow__body">
+          <span class="oprow__price t-body-m-18">${rub(o.total)}</span>
+          <span class="oprow__title">
+            <span class="t-body-m-14">Заказ №${o.no}</span>
+            ${progressLine(o)}
+          </span>
+        </span>
+        <span class="oprow__items" aria-hidden="true">
+          ${ids.map((id, i) => `<span class="dock__item" style="z-index:${ids.length - i}"><img src="${img(id, 'card')}" alt=""></span>`).join('')}
+        </span>
+      </button>`;
+  };
+  const ordersListHTML = () => {
+    const going = state.orders.filter((o) => !o.ready);
+    const ready = state.orders.filter((o) => o.ready);
+    return `
+      ${going.length ? `<div class="order-list">${going.map(progressRowHTML).join('')}</div>` : ''}
+      ${ready.length ? `
+        <section class="orders-ready">
+          <h3 class="t-body-m-18">Готовы</h3>
+          <div class="order-list">${ready.map(progressRowHTML).join('')}</div>
+        </section>` : ''}`;
+  };
+  function renderOrdersSheet() {
+    // высокую шторку Safari не берёт для нижней панели и смотрит на страницу под ней —
+    // там подменённый док; красим его в цвет шторки (под ней его не видно)
+    sheet.innerHTML = `
+      ${sheetToolbar('Активные заказы')}
+      <div class="sh-scroll">
+        <div class="sh-content orders-content">${ordersListHTML()}</div>
+      </div>
+      <div class="sh-fill"></div>`;
+  }
+  // тик таймера: минуты прокручиваются по месту, готовый заказ переезжает в «Готовы»
+  function updateOrdersSheet() {
+    const box = sheet.querySelector('.orders-content');
+    if (!box) return;
+    const before = snapRolls(box);
+    box.innerHTML = ordersListHTML();
+    playRolls(box, before);
+  }
+  /* Переход список ↔ детали внутри шторки: новое содержимое въезжает
+     со стороны движения, шторка остаётся на месте */
+  function showInSheet(kind, dir) {
+    sheetKind = kind;
+    sheet.classList.add('is-nav'); // входная анимация открытия шторки здесь не нужна
+    sheet.classList.toggle('sheet--order', kind === 'order');
+    applySheetBar(kind);
+    if (kind === 'order') renderOrderSheet(); else renderOrdersSheet();
+    sheet.setAttribute('aria-label', kind === 'order' ? `Заказ №${state.viewOrder}` : 'Активные заказы');
+    // низ сменил цвет (серый список ↔ белые детали) — Safari перекрашивает панель, но
+    // только когда содержимое уже встало: толкаем ещё раз после анимации
+    nudgeBars();
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(nudgeBars, 340);
+    const first = sheet.querySelector('[data-orders-back],[data-close-sheet]');
+    if (first) first.focus({ preventScroll: true });
+    if (reduced()) return;
+    const parts = sheet.querySelectorAll('.sh-title, .sh-scroll, .checkout');
+    parts.forEach((el) => {
+      const base = el.classList.contains('sh-title') ? 'translate(-50%, -50%) ' : '';
+      el.animate([{ opacity: 0, transform: `${base}translateX(${dir * 24}px)` }, { opacity: 1, transform: `${base}translateX(0)` }],
+        { duration: 300, easing: EASE_OUT });
+    });
   }
 
   let sheetKind = null;
@@ -1224,7 +1569,7 @@
   function nudgeBars() {
     if (!isNative()) return;
     const y = window.scrollY;
-    window.scrollTo(0, y - 1);
+    window.scrollTo(0, y > 0 ? y - 1 : y + 1);
     setTimeout(() => window.scrollTo(0, y), 150);
   }
   // Safari 26 помнит элемент, который был fixed у верхнего края, и красит статус-бар
@@ -1234,23 +1579,76 @@
   let standins = [];
   function swapHeaders(on) {
     if (on) {
-      document.querySelectorAll('.is-current .home-header, .is-current .home-bar, .is-current .c-header').forEach((h) => {
+      // и нижние панели: по ним Safari красит панель с адресной строкой
+      document.querySelectorAll('.is-current .home-header, .is-current .home-bar, .is-current .c-header, .is-current .checkout, .is-current .dock').forEach((h) => {
+        if (!h.getClientRects().length) return;
         const c = h.cloneNode(true);
+        if (h.matches('.checkout, .dock')) { c.style.top = `${window.scrollY + h.getBoundingClientRect().top}px`; c.style.bottom = 'auto'; }
         c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
         c.classList.add('is-standin'); c.setAttribute('aria-hidden', 'true'); c.inert = true;
         h.after(c); h.classList.add('is-swapped'); standins.push([h, c]);
       });
+      // на главной у нижнего края — белые карточки меню (док узкий, Safari его не берёт):
+      // кладём под шторку полосу во всю ширину, по ней Safari и красит нижнюю панель
+      // в корзине так же: checkout теперь парящая карточка, у края — серый список
+      const home = $('.screen--home.is-current, .screen--cart.is-current');
+      if (home) {
+        const floor = document.createElement('div');
+        floor.className = 'sheet-floor is-standin'; floor.setAttribute('aria-hidden', 'true');
+        floor.style.top = `${window.scrollY + window.innerHeight - 160}px`;
+        home.appendChild(floor); standins.push([floor, floor]);
+      }
     } else {
       standins.forEach(([h, c]) => { h.classList.remove('is-swapped'); c.remove(); });
       standins = [];
     }
   }
+  // Цвет панели с адресной строкой — у каждой шторки свой: цвет её нижнего края.
+  // Им заливаются все слои, по которым Safari может красить панель: подложка
+  // под шторкой, html/body и сама шторка, — так прошлый экран не просвечивает.
+  const SHEET_BAR = {
+    orders: 'var(--background-page)',
+    prep: 'var(--background-page)',
+    order: 'var(--background-page)', // низ — серый фон, checkout парит над ним
+    pay: 'var(--background-page)',
+    delete: 'var(--background-page)',
+  };
+  // Полоса у нижнего края в цвет панели: fixed-слой, который Safari видит у края
+  // с первого кадра открытия, пока шторка ещё не доехала (иначе он берёт
+  // страницу под шторкой и запоминает её цвет). Лежит между затемнением и шторкой.
+  const barStrip = document.createElement('div');
+  barStrip.className = 'bar-strip'; barStrip.setAttribute('aria-hidden', 'true'); barStrip.hidden = true;
+  // и такая же полоса у верхнего края — цвета затемнения поверх белой шапки (статус-бар)
+  const barStripTop = barStrip.cloneNode(); barStripTop.className = 'bar-strip bar-strip--top';
+  const setStrips = (on) => { barStrip.hidden = !on; barStripTop.hidden = !on; };
+  function applySheetBar(kind) {
+    const r = document.documentElement;
+    if (!kind) { r.style.removeProperty('--sheet-bar'); r.style.removeProperty('--standin-bottom'); r.classList.remove('has-sheet'); setStrips(false); return; }
+    const c = SHEET_BAR[kind] || 'var(--background-page)';
+    r.style.setProperty('--sheet-bar', c);
+    r.style.setProperty('--standin-bottom', c);
+    r.classList.add('has-sheet');
+    if (isNative()) setStrips(true);
+  }
   function openSheet(kind) {
     clearTimeout(sheetTimer);
     sheetKind = kind;
-    if (kind === 'order') renderOrderSheet(); else renderPaySheet();
+    prepPicking = false;
+    if (kind !== 'order') orderFromList = false;
+    sheet.classList.remove('is-nav');
+    applySheetBar(kind);
+    const SHEETS = {
+      order: [renderOrderSheet, `Заказ №${state.viewOrder}`],
+      orders: [renderOrdersSheet, 'Активные заказы'],
+      pay: [renderPaySheet, 'Способ оплаты'],
+      prep: [renderPrepSheet, 'Как приготовить?'],
+      delete: [renderDeleteSheet, 'Удалить заказ?'],
+    };
+    SHEETS[kind][0]();
     sheet.classList.toggle('sheet--order', kind === 'order');
-    sheet.setAttribute('aria-label', kind === 'order' ? `Заказ №${state.order.no}` : 'Способ оплаты');
+    // во всю высоту — детали заказа и «Как приготовить?», остальные по содержимому
+    sheet.classList.toggle('sheet--full', kind === 'order' || kind === 'orders' || kind === 'prep');
+    sheet.setAttribute('aria-label', SHEETS[kind][1]);
     // в нативном режиме слой и шторка — прямо в body, как портал Radix
     const host = isNative() ? document.body : $('#app');
     if (overlay.parentNode !== host) { host.appendChild(overlay); host.appendChild(sheet); }
@@ -1267,9 +1665,12 @@
     sheet.classList.remove('is-hiding');
     sheet.getBoundingClientRect();
     requestAnimationFrame(() => { overlay.classList.add('is-visible'); sheet.classList.add('is-visible'); });
-    sheet.querySelector('[data-close-sheet]').focus({ preventScroll: true });
+    sheet.querySelector('[data-close-sheet],[data-orders-back]').focus({ preventScroll: true });
+    // шторка встала — просим Safari перекрасить статус-бар и нижнюю панель
+    sheetTimer = setTimeout(() => { nudgeBars(); sheetTimer = setTimeout(nudgeBars, 400); }, 440);
   }
   function closeSheet() {
+    setStrips(false); // иначе полосы видны, пока шторка уезжает и затемнение гаснет
     overlay.classList.remove('is-visible');
     overlay.classList.add('is-hiding');
     sheet.classList.add('is-hiding');
@@ -1279,6 +1680,7 @@
       overlay.hidden = true; sheet.hidden = true; sheetKind = null;
       delete document.body.dataset.scrollLocked;
       swapHeaders(false);
+      applySheetBar(null);
       setPageBg(stack[stack.length - 1]);
       nudgeBars();
     }, 300);
@@ -1286,18 +1688,57 @@
   overlay.addEventListener('click', closeSheet);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
   sheet.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-close-sheet],[data-pay-method],[data-cancel-order]');
+    const t = e.target.closest('[data-close-sheet],[data-pay-method],[data-cancel-order],[data-confirm-delete],[data-prep="asap"],[data-prep="time"],[data-add-method],[data-view-order],[data-orders-back]');
     if (!t) return;
     if (t.dataset.payMethod) {
       state.payment = t.dataset.payMethod;
       renderPaySheet();
       refreshCart();
       setTimeout(closeSheet, 180);
-    } else if ('cancelOrder' in t.dataset) {
+    } else if (t.dataset.prep === 'asap') {
+      prepPicking = false;
+      state.prep = { mode: 'asap', time: null };
+      renderPrepSheet();
+      refreshCart();
+      setTimeout(closeSheet, 180);
+    } else if (t.dataset.prep === 'time') {
+      if (prepPicking) return;
+      // пикер открывается сразу с ближайшим возможным (или уже выбранным) временем
+      prepPicking = true;
+      const t0 = state.prep.mode === 'time' ? toMin(state.prep.time) : earliestMin();
+      state.prep = { mode: 'time', time: hhmm(clampTime(t0)) };
+      renderPrepSheet();
+      refreshCart();
+    } else if ('confirmDelete' in t.dataset) {
+      state.cart = [];
+      state.prep = { mode: 'asap', time: null };
       closeSheet();
-      setTimeout(removeOrderBanner, 240);
+      setTimeout(() => { renderDock(); pop('home'); }, 200);
+    } else if (t.dataset.viewOrder) {
+      state.viewOrder = +t.dataset.viewOrder;
+      orderFromList = true;
+      showInSheet('order', 1);
+    } else if ('ordersBack' in t.dataset) {
+      orderFromList = false;
+      showInSheet('orders', -1);
+    } else if ('cancelOrder' in t.dataset) {
+      state.orders = state.orders.filter((o) => o.no !== state.viewOrder);
+      if (!state.orders.length) {
+        clearInterval(orderTimer);
+        closeSheet();
+        setTimeout(removeOrderBanner, 240);
+      } else if (orderFromList && state.orders.length > 1) {
+        // остальные заказы на месте: возвращаемся к списку
+        orderFromList = false;
+        renderOrderBanner();
+        showInSheet('orders', -1);
+      } else {
+        closeSheet();
+        setTimeout(renderOrderBanner, 240);
+      }
+    } else if ('addMethod' in t.dataset) {
+      // сценарий добавления карты в макете отсутствует
     } else closeSheet();
-    // [data-add-method]: сценарий добавления карты в макете отсутствует
   });
 
   /* ------------------------------------------------------------------ Boot */
@@ -1314,6 +1755,18 @@
       document.documentElement.classList.toggle('native', native);
       cur.classList.add('is-current');
       setCurrentScroll(name, y);
+    }
+    // слой и шторку переносим в body заранее: перенос в момент первого открытия Safari
+    // не замечает и красит панели по странице под шторкой (белые)
+    if (native && overlay.parentNode !== document.body) {
+      document.body.appendChild(overlay); document.body.appendChild(sheet);
+      document.body.appendChild(barStrip); document.body.appendChild(barStripTop);
+      // и один раз раскладываем шторку за нижним краем: первую показанную шторку
+      // Safari не берёт для заливки панелей, пока не видел её раньше
+      if (!sheetKind) {
+        sheet.hidden = false; setStrips(true); sheet.getBoundingClientRect();
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (!sheetKind) { sheet.hidden = true; setStrips(false); } }));
+      }
     }
     if (native) { device.style.scale = ''; return; }
     device.style.scale = String(Math.min(1, (innerHeight - 48) / 812, (innerWidth - 48) / 375));

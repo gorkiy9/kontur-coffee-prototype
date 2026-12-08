@@ -41,22 +41,36 @@
   --fill-vibrant-quaternary: rgba(255, 255, 255, 0.16);
   --fill-accent-primary: #f34900;
   /* border / background */
+  --fill-state-disabled: rgba(34, 34, 34, 0.02);
+  /* state */
+  --text-state-positive: #00a948;
+  --text-state-warning: #fb9a00;
+  --text-state-destructive: #f63b40;
+  --text-state-disabled: rgba(34, 34, 34, 0.16);
+  --icon-state-destructive: #f63b40;
+  /* border / background */
   --border-default: rgba(34, 34, 34, 0.16);
   --background-section: #ffffff;
+  --background-page: #f6f6f6;
   --background-overlay: rgba(34, 34, 34, 0.8);
   --background-dark: #222222;
   --gray-100: #f6f6f6;
 
   /* Effects (Figma styles) */
-  --shadow-blur: 0 4px 32px rgba(34, 34, 34, 0.08);   /* Blur Shadow */
-  --blur-blur: blur(12px);                             /* Blur Shadow, background blur 24 */
-  --shadow-item: 0 4px 32px 2px rgba(34, 34, 34, 0.04);   /* Item Shadow */
-  --shadow-dock: 0 4px 48px 2px rgba(34, 34, 34, 0.08);   /* Dock Shadow */
+  --shadow-blur: 0 4px 32px rgba(34, 34, 34, 0.08);        /* Item Blur+Shadow */
+  --blur-blur: blur(12px);                                  /* background blur 24 */
+  --shadow-item: 0 2px 32px rgba(34, 34, 34, 0.06);        /* Item */
+  --shadow-dock: 0 4px 48px 2px rgba(34, 34, 34, 0.08);    /* Dock */
+  --shadow-toolbar-top: 0 4px 16px rgba(34, 34, 34, 0.08); /* Toolbar (Filled / Large) */
+  --shadow-toolbar-bottom: 0 -4px 32px rgba(34, 34, 34, 0.08); /* Toolbar Bottom */
+  --shadow-content: drop-shadow(0 2px 16px rgba(34, 34, 34, 0.06)); /* списки на сером фоне */
+  /* Карточки поверх фото (Order Detail / Submenu): тёмная вуаль над белой */
+  --fill-glass: linear-gradient(rgba(34, 34, 34, 0.24), rgba(34, 34, 34, 0.24)), rgba(255, 255, 255, 0.32);
 
-  /* Статусы загрузки кофейни — в файле заданы hex-значениями, не токенами */
-  --status-free: #00a948;
-  --status-queue: #e98f00;
-  --status-full: #f63b40;
+  /* Статусы загрузки кофейни — text/state/* */
+  --status-free: var(--text-state-positive);
+  --status-queue: var(--text-state-warning);
+  --status-full: var(--text-state-destructive);
 
   /* Motion */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -71,6 +85,7 @@
 .t-body-m-24 { font: 500 24px/32px var(--font); }
 .t-body-m-18 { font: 500 18px/24px var(--font); }
 .t-body-m-16 { font: 500 16px/22px var(--font); }
+.t-body-m-14 { font: 500 14px/20px var(--font); }
 .t-body-m-12 { font: 500 12px/16px var(--font); }
 .t-body-r-18 { font: 400 18px/24px var(--font); }
 .t-body-r-16 { font: 400 16px/22px var(--font); }
@@ -151,14 +166,65 @@ svg.ic { display: block; flex-shrink: 0; }
 .scroll::-webkit-scrollbar { display: none; }
 
 /* ---------- Shared bits ---------- */
+/* Toolbar Button 44×44: Primary (белая с тенью) / Secondary (серая) / Dark (стекло) */
 .glass-btn {
-  width: 48px; height: 48px; border-radius: 100px;
+  width: 44px; height: 44px; border-radius: 100px; flex-shrink: 0;
   display: grid; place-items: center;
-  background: var(--fill-vibrant-primary);
+  background: var(--fill-vibrant-primary); box-shadow: var(--shadow-item);
   color: var(--icon-default-primary);
   transition: background-color 200ms ease, transform 160ms var(--ease-out);
 }
-.glass-btn--dark { background: var(--fill-vibrant-quaternary); color: var(--icon-vibrant-primary); }
+.glass-btn--secondary { background: var(--fill-default-secondary); box-shadow: none; }
+.glass-btn--dark {
+  background: var(--fill-vibrant-quaternary); box-shadow: none; color: var(--icon-vibrant-primary);
+  backdrop-filter: var(--blur-blur); -webkit-backdrop-filter: var(--blur-blur);
+}
+.glass-btn--destructive { color: var(--icon-state-destructive); }
+
+/* Button (UI Kit): Large 56 / p16, label 18 Medium с отступами 4 */
+.btn {
+  height: 56px; width: 100%; padding: 16px; border-radius: 100px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  font: 500 18px/24px var(--font); white-space: nowrap;
+  transition: transform 160ms var(--ease-out);
+}
+.btn:active { transform: scale(0.97); }
+.btn > span { padding: 0 4px; }
+.btn--primary { background: var(--fill-default-primary); color: var(--text-vibrant-primary); }
+.btn--accent { background: var(--fill-accent-primary); color: var(--text-vibrant-primary); }
+.btn--secondary { background: var(--fill-vibrant-primary); color: var(--text-accent-primary); box-shadow: var(--shadow-item); }
+.btn--tretiary { background: var(--fill-default-secondary); color: var(--text-default-primary); }
+.btn--destructive { background: var(--fill-default-secondary); color: var(--text-state-destructive); }
+
+/* Toolbar Status: строка-плашка 40px в шапке */
+.tstatus {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 10px 8px 10px 16px; border-radius: 100px;
+  background: var(--fill-default-secondary); text-align: left;
+  transition: transform 160ms var(--ease-out);
+}
+.tstatus:active { transform: scale(0.98); }
+.tstatus__title { flex: 1 0 0; min-width: 0; }
+.tstatus__title--accent { color: var(--text-accent-primary); }
+.tstatus__details { display: flex; align-items: center; }
+.tstatus__timer { display: flex; align-items: center; gap: 4px; padding-right: 8px; white-space: nowrap; }
+.tstatus__details > svg { color: var(--icon-default-secondary); }
+
+/* List / List Row (UI Kit) */
+.list { background: var(--background-section); border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; }
+.list-row {
+  position: relative; width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 16px; border-bottom: 0.5px solid var(--border-default); text-align: left;
+}
+.list-row:last-child { border-bottom: 0; }
+.list-row__content { flex: 1 0 0; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.list-row__content > svg { color: var(--icon-default-secondary); }
+.list-row__acc { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.list-row__timer { display: flex; align-items: center; gap: 4px; padding-right: 8px; white-space: nowrap; }
+.list-row__check { width: 24px; height: 24px; color: var(--icon-accent-primary); }
+.list-row__detail { color: var(--text-default-tretiary); white-space: nowrap; }
+.list-row__drill { color: var(--icon-default-tretiary); }
 
 .round-btn {
   width: 36px; height: 36px; border-radius: 100px;
@@ -180,16 +246,17 @@ svg.ic { display: block; flex-shrink: 0; }
 /* ==========================================================================
    HOME
    ========================================================================== */
-.screen--home { --hh: 80px; }                 /* высота шапки (макет 1) */
-.screen--home.has-order { --hh: 128px; }      /* шапка с плашкой заказа (макет 858) */
+/* Toolbar Large (123:14399): pt16 · Controls (48 + pb16) · Body (статус 40 + pb16) · Tab Bar 48, снизу без отступа */
+.screen--home { --hh: 80px; --bar-tabs: 48px; }
+.screen--home.has-order { --hh: 136px; }
 .home-header {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  padding: 16px;
-  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 16px 0;
+  display: flex; flex-direction: column;
   color: var(--text-default-primary);
 }
-.home-header__controls { display: flex; align-items: center; justify-content: space-between; }
-.home-header .glass-btn { background: var(--fill-default-secondary); }
+.home-header__controls { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 16px; }
+#orderSlot:not(:empty) { padding-bottom: 16px; }
 /* Фон шапки: всегда белый с тенью (макет 14:1351). Когда табы прилипают
    к шапке, фон продлевается под них, и тень уходит под табы.
    Лежит под табами, над контентом. */
@@ -198,23 +265,13 @@ svg.ic { display: block; flex-shrink: 0; }
      (появление плашки заказа, прилипание табов) анимируется transform'ом */
   position: absolute; top: 0; left: 0; right: 0; z-index: 1;
   height: calc(240px + var(--sat)); pointer-events: none;
-  background: var(--fill-vibrant-primary); box-shadow: 0 4px 16px rgba(34, 34, 34, 0.08);
+  background: var(--fill-vibrant-primary); box-shadow: var(--shadow-toolbar-top);
   transform: translateY(calc(var(--hh) + var(--sat) + var(--bar-extra, 0px) - 100%));
   transition: transform 260ms var(--ease-out);
 }
-.home-bar.is-stuck { --bar-extra: 48px; }
+.home-bar.is-stuck { --bar-extra: var(--bar-tabs); }
 
-/* Плашка текущего заказа (макет 858) */
-.order-banner {
-  display: flex; align-items: center; justify-content: space-between; width: 100%;
-  padding: 8px 8px 8px 16px; border-radius: 100px;
-  background: var(--fill-default-secondary); text-align: left;
-  transition: transform 160ms var(--ease-out);
-}
-.order-banner:active { transform: scale(0.98); }
-.order-banner__no { color: var(--text-accent-primary); }
-.order-banner__timer { display: flex; align-items: center; gap: 4px; color: var(--text-default-primary); }
-.order-banner > svg { color: var(--icon-default-secondary); }
+/* Плашка текущего заказа — Toolbar Status «Order» */
 .order-banner.is-new { animation: banner-in 460ms var(--ease-out) 300ms backwards; }
 @keyframes banner-in { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
 .home-header .sign {
@@ -223,7 +280,8 @@ svg.ic { display: block; flex-shrink: 0; }
   -webkit-mask: url("assets/sign.svg") no-repeat center / contain;
   mask: url("assets/sign.svg") no-repeat center / contain;
 }
-.home-header .subtitle { margin-top: 4px; color: var(--text-default-secondary); }
+.home-header__title { display: flex; flex-direction: column; gap: 4px; width: 160px; }
+.home-header .subtitle { color: var(--text-default-secondary); }
 
 .hero {
   position: relative; height: 542px; overflow: hidden;
@@ -249,17 +307,18 @@ svg.ic { display: block; flex-shrink: 0; }
   color: var(--text-accent-primary);
 }
 
+/* Tab Bar 48: табы с отступом 12 со всех сторон, без промежутков */
 .tabs {
-  position: sticky; top: 80px; z-index: 2;
-  display: flex; gap: 16px; justify-content: center; padding: 0 16px;
+  position: sticky; top: 80px; z-index: 2; height: 48px;
+  display: flex; justify-content: center; padding: 0 16px;
 }
-.tab { padding: 12px 0; color: var(--text-default-tretiary); transition: color 200ms ease; }
+.tab { padding: 12px; color: var(--text-default-tretiary); transition: color 200ms ease; }
 .tab[aria-selected="true"] { color: var(--text-default-primary); }
 
 .grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   padding: 16px 16px 96px;
-  filter: drop-shadow(0 4px 16px rgba(34, 34, 34, 0.04));
+  filter: var(--shadow-content);
   min-height: calc(812px - 136px);
 }
 .card {
@@ -296,7 +355,7 @@ svg.ic { display: block; flex-shrink: 0; }
 .dock__items { display: flex; align-items: center; padding-left: 16px; isolation: isolate; }
 .dock__item {
   width: 56px; height: 56px; padding: 8px; border-radius: 100px; overflow: hidden;
-  background: var(--fill-vibrant-primary); box-shadow: var(--shadow-dock);
+  background: var(--fill-vibrant-primary); box-shadow: var(--shadow-item);
   transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
   @starting-style { opacity: 0; transform: scale(0.9); }
 }
@@ -317,17 +376,14 @@ svg.ic { display: block; flex-shrink: 0; }
   mask-image: linear-gradient(to bottom, transparent 108px, #000 calc(108px + (100% - 108px) * 0.2532), #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   transition: top 450ms var(--ease-drawer), left 450ms var(--ease-drawer), width 450ms var(--ease-drawer), height 450ms var(--ease-drawer);
 }
-/* выбор дополнения (73:3753): фото не сдвигается, а увеличивается — низ остаётся у края экрана,
-   верх уходит выше, чтобы под статус-баром всегда было фото */
-.is-picking .p-hero img { top: -250px; left: -29px; width: calc(100% + 58px); height: calc(100% + 250px); }
 
-.p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 8px; }
+/* Toolbar Dark: p16 · Controls (44 + pb16, заголовок по центру, top 8) · питательная ценность */
+.p-header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 16px; display: flex; flex-direction: column; }
 .p-controls {
-  position: relative; height: 48px; display: flex; align-items: center;
-  transition: opacity 200ms var(--ease-out), transform 250ms var(--ease-out), height 300ms var(--ease-drawer), margin 300ms var(--ease-drawer);
+  position: relative; height: 60px; padding-bottom: 16px; display: flex; align-items: flex-start;
+  transition: opacity 200ms var(--ease-out), transform 250ms var(--ease-out), height 300ms var(--ease-drawer), padding 300ms var(--ease-drawer);
 }
-.p-controls .t-header-m-20 { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
-.is-picking .p-controls { opacity: 0; transform: translateY(-12px); height: 0; margin-bottom: -8px; pointer-events: none; }
+.p-controls .t-header-m-20 { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; }
 .p-header .nutrition .t-body-r-12 { color: var(--text-vibrant-secondary); }
 
 .glass {
@@ -336,25 +392,26 @@ svg.ic { display: block; flex-shrink: 0; }
   box-shadow: var(--shadow-blur);
 }
 
-/* Choice grid (Picker) */
+/* Подменю (_Submenu - Order Detail): 109 шириной, радиус 8, без нижней части */
 .choices {
-  position: absolute; left: 16px; right: 16px; bottom: 216px; z-index: 2;
+  position: absolute; left: 16px; right: 16px; bottom: 210px; z-index: 2;
   display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; justify-content: center;
   pointer-events: none;
 }
 .choices.is-open { pointer-events: auto; }
 .choice {
-  width: calc((100% - 16px) / 3); border-radius: 20px;
+  width: 109px; border-radius: 8px;
   display: flex; flex-direction: column; align-items: center; text-align: center;
   color: var(--text-vibrant-primary);
+  background: var(--fill-glass);
+  backdrop-filter: var(--blur-blur); -webkit-backdrop-filter: var(--blur-blur);
   animation: choice-in 480ms var(--ease-drawer) backwards;
   transition: background-color 180ms ease, color 180ms ease, transform 160ms var(--ease-out);
 }
 .choice:active { transform: scale(0.97); }
-.choice__head { height: 56px; width: 100%; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.choice__head { width: 100%; padding: 12px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .choice__head .t-body-r-12 + .t-body-r-12 { color: var(--text-vibrant-secondary); }
-.choice__pick { height: 40px; display: grid; place-items: center; }
-.choice.is-selected { background: var(--fill-vibrant-primary); color: var(--text-default-primary); box-shadow: none; filter: drop-shadow(0 4px 16px rgba(34, 34, 34, 0.08)); }
+.choice.is-selected { background: var(--fill-vibrant-primary); color: var(--text-default-primary); }
 .choice.is-selected .choice__head .t-body-r-12 + .t-body-r-12 { color: var(--text-default-secondary); }
 .choices.is-closing .choice { opacity: 0; transform: translateY(8px) scale(0.98); transition: opacity 180ms ease, transform 200ms var(--ease-out); }
 /* Появление: карточки поднимаются от компонента и чуть растут — длиннее и мягче,
@@ -365,36 +422,39 @@ svg.ic { display: block; flex-shrink: 0; }
 }
 
 /* Options carousel */
+/* Order Detail: 120 шириной, радиус 20, стекло; выбранная — белая обводка и +8 сверху и снизу */
 .options {
-  position: absolute; left: 0; right: 0; bottom: 88px; z-index: 2;
+  position: absolute; left: 0; right: 0; bottom: 80px; z-index: 2;
   display: flex; gap: 8px; align-items: flex-end;
-  padding: 0 16px; height: 112px;
+  padding: 0 16px; height: 114px;
   overflow-x: auto; scrollbar-width: none; scroll-padding: 0 16px;
   transition: transform 420ms var(--ease-drawer);
 }
 .options::-webkit-scrollbar { display: none; }
 .opt {
-  flex: 0 0 109px; border-radius: 20px;
+  flex: 0 0 120px; border-radius: 20px; border: 1px solid transparent;
   display: flex; flex-direction: column; align-items: center; text-align: center;
-  transition: opacity 200ms ease, padding 300ms var(--ease-drawer), transform 160ms var(--ease-out);
+  background: var(--fill-glass);
+  backdrop-filter: var(--blur-blur); -webkit-backdrop-filter: var(--blur-blur);
+  transition: opacity 200ms ease, padding 300ms var(--ease-drawer), border-color 200ms ease, transform 160ms var(--ease-out);
 }
-.opt__head { height: 56px; width: 100%; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.opt__head { min-height: 57px; width: 100%; padding: 11px 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; }
 .opt__head .t-body-r-12 { color: var(--text-vibrant-secondary); }
-.opt__pick { height: 40px; width: 100%; display: flex; align-items: center; justify-content: center; }
+.opt__pick { height: 40px; width: 100%; display: flex; align-items: center; justify-content: center; margin-bottom: -1px; }
 .opt__pick .val { flex: 1 0 0; }
 .opt__step { width: 40px; height: 40px; display: grid; place-items: center; color: var(--icon-vibrant-primary); }
-.opt.is-active { padding: 8px 0; }
-.opt.is-active .opt__head .t-btn-r-s { font-weight: 500; }
+.opt.is-active { padding: 8px 0; border-color: var(--fill-vibrant-primary); }
 .is-picking .opt:not(.is-active) { opacity: 0.5; }
 /* в режиме выбора ряд двигает свайп (app.js), а не прокрутка */
 .is-picking .options { overflow: visible; touch-action: none; }
 
 /* Bottom docks */
+/* Segmented Control: p4, табы 16/20 → высота 56 */
 .p-mode {
   position: absolute; left: 16px; bottom: 8px; z-index: 2;
-  height: 64px; padding: 4px; border-radius: 100px; display: flex;
+  height: 56px; padding: 4px; border-radius: 100px; display: flex;
 }
-.p-mode button { position: relative; z-index: 1; height: 100%; padding: 8px 16px; border-radius: 100px; }
+.p-mode button { position: relative; z-index: 1; height: 100%; padding: 16px 20px; border-radius: 100px; color: var(--text-vibrant-primary); }
 /* Подложка выбранного режима переезжает под нажатую кнопку (позицию и ширину
    ставит JS). Кнопки разной ширины, поэтому width тоже анимируется —
    элемент маленький и absolute, перерасчёт раскладки дешёвый. */
@@ -415,46 +475,32 @@ svg.ic { display: block; flex-shrink: 0; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-.p-add {
-  position: absolute; right: 16px; bottom: 8px; z-index: 2;
-  min-height: 64px; padding: 4px; border-radius: 100px; display: flex;
-}
-.p-add button {
-  display: flex; align-items: center; gap: 8px;
-  padding: 12px 16px 12px 12px; border-radius: 100px;
-  background: var(--fill-accent-primary); box-shadow: var(--shadow-blur);
-  color: var(--text-vibrant-primary);
-}
+/* Button Accent Large */
+.p-add { position: absolute; right: 16px; bottom: 8px; z-index: 2; width: auto; }
 
 /* ==========================================================================
    CART
    ========================================================================== */
+/* Toolbar Filled: pt16 · Controls (44 + pb16) · Body (Toolbar Status 40 + pb16) = 132 */
 .c-header {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  padding: 16px; display: flex; flex-direction: column; gap: 16px;
+  padding: 16px 16px 0; display: flex; flex-direction: column;
   background: var(--fill-vibrant-primary);
-  box-shadow: 0 4px 16px rgba(34,34,34,.08);
+  box-shadow: var(--shadow-toolbar-top);
 }
-.c-controls { position: relative; display: flex; justify-content: space-between; align-items: center; }
-.c-controls .t-header-m-20 { position: absolute; left: 50%; transform: translateX(-50%); }
-.c-controls .glass-btn { background: var(--fill-default-secondary); }
-.c-controls .trash { color: var(--icon-accent-primary); }
-.c-status {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 16px; border-radius: 100px;
-  background: var(--fill-default-secondary);
-}
-.c-status .timer { display: flex; align-items: center; gap: 4px; }
+.c-controls { position: relative; display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; }
+.c-controls .t-header-m-20 { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; }
+.c-header .tstatus { margin-bottom: 16px; }
 
-.c-body { padding: 150px 16px 196px; display: flex; flex-direction: column; gap: 24px; }
+.c-body { padding: 148px 16px 192px; display: flex; flex-direction: column; gap: 24px; }
 .c-group { display: flex; flex-direction: column; gap: 8px; }
+.c-group--list { filter: var(--shadow-content); }
 
 .order-list { background: var(--background-section); border-radius: 24px; overflow: hidden; }
 .order-row { position: relative; border-bottom: 0.5px solid var(--border-default); overflow: hidden; }
 .order-row:last-child { border-bottom: 0; }
 .order-row.is-new { animation: row-in 360ms var(--ease-out) backwards; }
 @keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
-.stepper.is-static .round-btn { pointer-events: none; }
 .order-item {
   position: relative; z-index: 1; display: flex; background: var(--background-section);
   transition: transform 320ms var(--ease-drawer);
@@ -495,41 +541,45 @@ svg.ic { display: block; flex-shrink: 0; }
 .c-nutrition { background: var(--background-section); border-radius: 16px; padding: 4px; }
 .c-nutrition .t-body-r-12 { color: var(--text-default-secondary); }
 
-.upsell { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.upsell {
+  display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none;
+  filter: var(--shadow-content);
+}
 .upsell::-webkit-scrollbar { display: none; }
+/* Card Small: 120 шириной, мин. 196 высотой */
 .mini {
-  flex: 0 0 109px; background: var(--fill-vibrant-primary); border-radius: 16px; overflow: hidden;
+  flex: 0 0 120px; min-height: 196px; background: var(--fill-vibrant-primary); border-radius: 16px; overflow: hidden;
   display: flex; flex-direction: column;
 }
-.mini__img { aspect-ratio: 163.5 / 180; display: grid; place-items: center; }
+.mini__img { aspect-ratio: 200 / 220; display: grid; place-items: center; }
 .mini__img img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .mini__body { flex: 1 0 0; padding: 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
-.mini__row { display: flex; justify-content: space-between; align-items: center; }
-.mini__row .price { color: var(--text-accent-primary); }
+.mini__row { display: flex; gap: 8px; align-items: center; }
+.mini__row .price { flex: 1 0 0; color: var(--text-accent-primary); }
 .mini__add { width: 24px; height: 24px; border-radius: 100px; display: grid; place-items: center; background: var(--fill-default-secondary); transition: transform 160ms var(--ease-out); }
 .mini__add:active { transform: scale(0.9); }
 
+/* Checkout (макет 114:13369): парящая карточка, как Dock — обёртка прозрачная
+   (p 8 8 16), белое тело с радиусом 24 и тенью Toolbar Bottom */
 .checkout {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
-  background: var(--background-section); border-top: 0.5px solid var(--border-default);
-  border-radius: 24px 24px 0 0; box-shadow: 0 -4px 48px rgba(34, 34, 34, 0.08);
-  padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 16px;
+  padding: 8px 8px 16px; pointer-events: none;
 }
-.checkout__row { display: flex; justify-content: space-between; align-items: center; }
+.checkout__body {
+  pointer-events: auto;
+  background: var(--background-section); box-shadow: var(--shadow-toolbar-bottom);
+  border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 16px;
+}
+.checkout__row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .pay-menu {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px;
   padding: 8px 8px 8px 12px; border-radius: 16px; background: var(--fill-default-secondary);
 }
-.pay-menu__detail { display: flex; align-items: center; gap: 16px; color: var(--text-default-secondary); }
+.pay-menu__detail { display: flex; align-items: center; gap: 8px; color: var(--text-default-secondary); }
 .pay-menu__method { display: flex; align-items: center; gap: 4px; }
 .total { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .total .t-body-r-16 { color: var(--text-default-secondary); }
 .total .t-body-m-24 { color: var(--text-accent-primary); }
-.primary-btn {
-  height: 56px; width: 100%; border-radius: 100px; padding: 12px 16px;
-  background: var(--fill-default-primary); color: var(--text-vibrant-primary);
-  box-shadow: var(--shadow-blur);
-}
 
 /* Overlay + bottom sheet */
 /* как Radix Dialog: слой сразу непрозрачный, проявляется анимацией —
@@ -545,27 +595,62 @@ svg.ic { display: block; flex-shrink: 0; }
 /* На время шторки шапка подменена копией (см. swapHeaders в app.js) */
 .native .is-current .is-standin.is-standin { position: absolute; top: var(--lock-y, 0px); }
 .is-swapped { display: none !important; }
+/* на главной и в корзине низ под шторкой — полоса во всю ширину (swapHeaders):
+   док и checkout парят и не касаются краёв, Safari красит панель по полосе */
+.native .is-current .sheet-floor.is-standin { left: 0; right: 0; height: 480px; z-index: 5; pointer-events: none; background-color: var(--standin-bottom, var(--fill-vibrant-primary)); }
 
+/* Bottom Sheet (Sheet Overlay): серый фон страницы, радиус 24 сверху.
+   Toolbar Blank (44 + pb16) · Content (p16) · Buttons (p16) · Checkout */
 .sheet {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 11;
-  background: var(--background-section); border-top: 0.5px solid var(--border-default);
-  border-radius: 24px 24px 0 0; box-shadow: 0 -4px 48px rgba(34, 34, 34, 0.08);
-  padding: 16px; display: flex; flex-direction: column; gap: 16px;
+  background: var(--background-page);
+  border-radius: 24px 24px 0 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  padding-bottom: var(--sab);
   transform: translateY(100%); transition: transform 420ms var(--ease-drawer);
 }
-.sheet.is-visible { transform: translateY(0); }
+.sheet.is-visible { transform: none; }
 .sheet.is-hiding { transition-duration: 280ms; }
-.sheet__controls { position: relative; display: flex; align-items: center; }
-.sheet__controls .t-header-m-20 { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
-.sheet__close { width: 48px; height: 48px; border-radius: 100px; display: grid; place-items: center; background: var(--fill-default-secondary); }
-.pay-list { display: flex; flex-direction: column; }
-.sheet .primary-btn { box-shadow: none; }
-.pay-row {
-  display: flex; justify-content: space-between; align-items: center; padding: 16px 0;
-  border-bottom: 0.5px solid var(--border-default); text-align: left;
+.sheet--full { top: calc(24px + var(--sat)); }
+.sh-toolbar { position: relative; flex-shrink: 0; padding: 16px 16px 0; }
+.sh-controls { position: relative; display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 16px; min-height: 60px; }
+.sh-title {
+  position: absolute; left: 50%; top: 22px; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; white-space: nowrap; text-align: center;
 }
-.pay-row__content { display: flex; align-items: center; gap: 8px; }
-.pay-row .check { width: 24px; height: 24px; color: var(--icon-accent-primary); }
+.sh-timer { display: flex; align-items: center; gap: 4px; }
+.sh-content { padding: 16px; display: flex; flex-direction: column; gap: 8px; filter: var(--shadow-content); }
+.sh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.sh-scroll::-webkit-scrollbar { display: none; }
+.sh-buttons { padding: 16px; flex-shrink: 0; }
+.sheet .checkout { position: static; flex-shrink: 0; margin-bottom: calc(-1 * var(--sab)); padding-bottom: calc(16px + var(--sab)); }
+/* Пустое место шторки — явный элемент с фоном у нижнего края: по нему Safari
+   красит панель с адресной строкой (у самой шторки с overflow он берёт не тот цвет) */
+.sh-fill { flex: 1 1 auto; min-height: 0; background-color: var(--background-page); }
+.sh-fill:last-child { margin-bottom: calc(-1 * var(--sab)); padding-bottom: var(--sab); }
+/* «Ко времени»: колёса часы : минуты — карточка с отступом 8 от краёв шторки (Figma 102:9137), выезжает снизу */
+.tpicker {
+  position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 4px;
+  margin: 0 8px 8px; padding: 16px;
+  background-color: var(--background-section); border-radius: 24px; box-shadow: var(--shadow-toolbar-bottom);
+  transition: transform 380ms var(--ease-drawer);
+}
+@starting-style { .tpicker { transform: translateY(calc(100% + 8px + var(--sab))); } }
+.tpicker__band { position: absolute; left: 16px; right: 16px; top: calc(16px + 2 * 40px); height: 40px; border-radius: 12px; background: var(--fill-default-secondary); pointer-events: none; }
+.tpicker__col {
+  position: relative; width: 80px; height: 200px; padding: 80px 0; box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent);
+  outline: none;
+}
+.tpicker__col::-webkit-scrollbar { display: none; }
+.tpicker__item { height: 40px; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; font: 400 22px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-default-tretiary); cursor: pointer; transition: color 120ms ease; }
+.tpicker__item[aria-selected="true"] { color: var(--text-default-primary); }
+.tpicker__item.is-off { color: var(--text-state-disabled); }
+.tpicker__sep { position: relative; font: 400 22px/1 var(--font); color: var(--text-default-primary); padding-bottom: 2px; }
+.list-row:disabled { cursor: default; }
+.list-row:disabled .t-btn-r-m { color: var(--text-default-tretiary); }
 
 /* ==========================================================================
    NATIVE — мобильный полноэкранный режим.
@@ -605,8 +690,8 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .screen--product.is-sliding .choices { position: absolute; }
 .native .screen--product.is-sliding .p-mode,
 .native .screen--product.is-sliding .p-add { bottom: calc(16px + var(--sab) + 100lvh - 100dvh); }
-.native .screen--product.is-sliding .options { bottom: calc(96px + var(--sab) + 100lvh - 100dvh); }
-.native .screen--product.is-sliding .choices { bottom: calc(224px + var(--sab) + 100lvh - 100dvh); }
+.native .screen--product.is-sliding .options { bottom: calc(88px + var(--sab) + 100lvh - 100dvh); }
+.native .screen--product.is-sliding .choices { bottom: calc(218px + var(--sab) + 100lvh - 100dvh); }
 .native .screen:not(.is-current) > .scroll { overflow: hidden; }
 
 /* Плавающие элементы активного экрана — к вьюпорту */
@@ -637,7 +722,6 @@ svg.ic { display: block; flex-shrink: 0; }
 .native .screen--product.is-current { height: 100lvh; min-height: 100lvh; overflow-x: clip; overflow-y: visible; touch-action: pan-x; }
 .native .screen--product.is-current .p-hero { top: calc(-1 * var(--over)); }
 .native .screen--product.is-current .p-hero img { top: calc(var(--over) - 108px); height: calc(100% - var(--over) + 108px); }
-.native .screen--product.is-current.is-picking .p-hero img { top: calc(var(--over) - 250px); height: calc(100% - var(--over) + 250px); }
 .native .is-current .p-header { position: absolute; }
 .native .screen--product .p-header { padding-top: var(--sat); }
 /* Фото и под статус-баром: на телефоне верхнего затухания нет, иначе под
@@ -647,14 +731,10 @@ svg.ic { display: block; flex-shrink: 0; }
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(108px + (100% - 108px) * 0.6827), transparent 100%);
 }
-.native .screen--product.is-picking .p-hero img {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(250px + (100% - 250px) * 0.6827), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(250px + (100% - 250px) * 0.6827), transparent 100%);
-}
 .native .screen--product .p-mode,
 .native .screen--product .p-add { bottom: calc(16px + var(--sab)); }
-.native .screen--product .options { bottom: calc(96px + var(--sab)); }
-.native .screen--product .choices { bottom: calc(224px + var(--sab)); }
+.native .screen--product .options { bottom: calc(88px + var(--sab)); }
+.native .screen--product .choices { bottom: calc(218px + var(--sab)); }
 
 /* Safe-area: элементы управления — ниже статус-бара и выше панели браузера,
    фон и фото — под ними */
@@ -664,48 +744,43 @@ svg.ic { display: block; flex-shrink: 0; }
 .grid { padding-bottom: calc(96px + var(--sab)); min-height: calc(var(--screen-h, 812px) - var(--hh) - 48px - var(--sat)); }
 .native .grid { --screen-h: 100lvh; }
 .dock, .p-mode, .p-add { bottom: calc(8px + var(--sab)); }
-.options { bottom: calc(88px + var(--sab)); }
-.choices { bottom: calc(216px + var(--sab)); }
-.c-body { padding-top: calc(150px + var(--sat)); padding-bottom: calc(196px + var(--sab)); }
-.checkout { padding-bottom: calc(24px + var(--sab)); }
-.sheet { padding-bottom: calc(16px + var(--sab)); }
+.options { bottom: calc(80px + var(--sab)); }
+.choices { bottom: calc(210px + var(--sab)); }
+.c-body { padding-top: calc(148px + var(--sat)); padding-bottom: calc(208px + var(--sab)); }
+.checkout { padding-bottom: calc(16px + var(--sab)); }
 
-/* ---------- Детали заказа (макет 860) ---------- */
-.sheet.sheet--order {
-  top: calc(24px + var(--sat)); padding: 0; gap: 0; overflow: hidden;
-  /* белый фон: Safari 26 красит свою нижнюю панель цветом фиксированного слоя у края */
-  background: var(--background-section); border-top: 0;
-}
-.os-head { position: relative; display: flex; align-items: center; padding: 16px 16px 0; background: var(--gray-100); }
-.os-head .sheet__close { background: var(--fill-vibrant-primary); }
-.os-title {
-  position: absolute; left: 50%; top: 40px; transform: translate(-50%, -50%);
-  display: flex; flex-direction: column; align-items: center; white-space: nowrap;
-}
-.os-timer { display: flex; align-items: center; gap: 4px; }
-.os-body {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: 16px; scrollbar-width: none; background: var(--gray-100);
-}
-.os-body::-webkit-scrollbar { display: none; }
-.os-body .c-group { filter: drop-shadow(0 4px 16px rgba(34, 34, 34, 0.04)); }
-.os-checkout {
-  background: var(--background-section); box-shadow: 0 -4px 32px rgba(34, 34, 34, 0.08);
-  padding: 16px 16px calc(16px + var(--sab)); display: flex; flex-direction: column; gap: 16px;
-}
-.os-checkout .pay-menu { cursor: default; }
-.cancel-btn {
-  height: 56px; width: 100%; border-radius: 100px; padding: 12px 16px;
-  background: var(--fill-default-secondary); color: var(--status-full);
-  transition: transform 160ms var(--ease-out);
-}
-.cancel-btn:active { transform: scale(0.97); }
+/* ---------- Детали заказа ---------- */
+/* шторка заказа целиком серая: checkout — парящая карточка, у нижнего края фон шторки */
+.sheet--order .pay-menu { cursor: default; }
+/* в отслеживании заказа плашка только показывает способ — без шеврона (макет 100:8390) */
+.sheet--order .pay-menu__detail { padding-right: 4px; }
 /* содержимое шторки заказа проявляется вслед за ней */
-.sheet--order.is-visible .os-body,
-.sheet--order.is-visible .os-title { animation: sheet-content-in 420ms var(--ease-out) 80ms backwards; }
+.sheet--order.is-visible .sh-scroll,
+.sheet--order.is-visible .sh-title { animation: sheet-content-in 420ms var(--ease-out) 80ms backwards; }
 @keyframes sheet-content-in { from { opacity: 0; transform: translateY(12px); } }
-.sheet--order.is-visible .os-title { animation-name: title-in; }
+.sheet--order.is-visible .sh-title { animation-name: title-in; }
 @keyframes title-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } }
+
+/* ---------- Активные заказы (108:9672) ---------- */
+.orders-content { gap: 24px; }
+.orders-ready { display: flex; flex-direction: column; gap: 8px; }
+.orders-ready h3 { margin: 0; color: var(--text-default-primary); }
+/* Order Progress Row: сумма · номер · статус, справа миниатюры позиций */
+.oprow {
+  width: 100%; display: flex; align-items: center; padding: 16px; text-align: left;
+  border-bottom: 0.5px solid var(--border-default);
+  transition: background-color 160ms ease;
+}
+.oprow:last-child { border-bottom: 0; }
+.oprow:active { background: var(--fill-default-secondary); }
+.oprow__body { flex: 1 0 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.oprow__price { color: var(--text-accent-primary); }
+.oprow__title { display: flex; flex-direction: column; gap: 2px; color: var(--text-default-primary); }
+.oprow__status { color: var(--text-default-secondary); }
+.oprow__items { display: flex; align-items: center; padding-left: 16px; isolation: isolate; flex-shrink: 0; }
+.oprow__items .dock__item { transition: none; }
+.oprow__items .dock__item + .dock__item { margin-left: -24px; }
+.sheet.is-nav .sh-scroll, .sheet.is-nav .sh-title { animation: none; }
 
 /* ---------- Motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -713,9 +788,11 @@ svg.ic { display: block; flex-shrink: 0; }
   .screen.is-offscreen { transform: none; opacity: 0; }
   .screen.is-under { transform: none; }
   .sheet { transform: none; opacity: 0; }
+  .tpicker { transition: opacity 200ms ease; }
+  @starting-style { .tpicker { transform: none; opacity: 0; } }
   .sheet.is-visible { opacity: 1; }
   .card, .choice, .order-row.is-new, .order-banner.is-new,
-  .sheet--order.is-visible .os-body, .sheet--order.is-visible .os-title { animation-name: fade-only; }
+  .sheet--order.is-visible .sh-scroll, .sheet--order.is-visible .sh-title { animation-name: fade-only; }
   .home-bar { transition-property: none; }
   .p-mode__thumb, .action-bar__thumb, .roll__col, .options { transition: none; }
   .screen::after { transition-duration: 0ms; }
@@ -726,3 +803,13 @@ svg.ic { display: block; flex-shrink: 0; }
   .tab:hover { color: var(--text-default-secondary); }
   .tab[aria-selected="true"]:hover { color: var(--text-default-primary); }
 }
+
+/* Открыта шторка: фон документа — цвет её нижнего края (SHEET_BAR в app.js),
+   чтобы Safari не брал для панели с адресной строкой цвет прошлого экрана */
+.native.has-sheet, .native.has-sheet body { background-color: var(--sheet-bar); }
+.bar-strip { display: none; }
+.native .bar-strip:not([hidden]) {
+  display: block; position: fixed; left: 0; right: 0; bottom: 0; height: 120px;
+  z-index: 10; pointer-events: none; background-color: var(--sheet-bar, var(--background-page));
+}
+.native .bar-strip--top:not([hidden]) { top: 0; bottom: auto; height: 6px; background-color: #4e4e4e; } /* overlay 80% #222 поверх белого */
